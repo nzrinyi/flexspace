@@ -1,10 +1,8 @@
-const res=await fetch("https://data.ottrec.ca/export/latest.json",{headers:{"User-Agent":"LittleOutingsOttawa/1.0"}})
-const log=x=>console.log("::notice::"+JSON.stringify(x).slice(0,3400))
-log(res.status)
-const data=await res.json()
-log(data.attribution)
-const rows=data.activity.filter(r=>r.facilityUrl.endsWith('/st-laurent-complex'))
-log([...new Set(rows.map(r=>r.name+" : "+r.rawActivity))])
-log([...new Set(data.activity.filter(r=>/skat/i.test(r.rawActivity)).map(r=>r.name))])
-for(const item of data.html.filter(i=>[18,19,21,79,118,119,120,121].includes(i.id)))log(item)
-log(data.error.filter(i=>i.facilityUrl.includes('st-laurent')))
+import {fetchOttRec,recreation} from './parsers/ottawaRecParser.js'
+import {facilities} from '../src/facilities.ts'
+import {DateTime} from 'luxon'
+const data=await fetchOttRec()
+for(const f of facilities.slice(0,4)){
+const events=[...recreation(data,f,DateTime.now().setZone('America/Toronto')).values()]
+console.log("::notice::"+JSON.stringify([f.facilityId,events.length,[...new Set(events.map(e=>e.title))],events.filter(e=>e.isCancelled).map(e=>[e.date,e.startTime,e.notes]).slice(0,4),events.filter(e=>e.reservationRequired).length,events.filter(e=>e.isPlayFree).length]))
+}
