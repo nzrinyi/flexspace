@@ -20,7 +20,8 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
-      - run: npx playwright install --with-deps chromium
+      - run: google-chrome --version
       - run: npm start
         env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
