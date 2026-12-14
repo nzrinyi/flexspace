@@ -32,9 +32,9 @@ try {
         today,
       );
       if (!events.size && f.category === "gymnastics") {
-        const lines = (await page.locator("body").innerText()).split(/\n/).map(s=>s.trim()).filter(Boolean);
+        const lines = (await page.locator("body").textContent()).split(/\n/).map(s=>s.trim()).filter(Boolean);
         const idx = lines.findIndex(x=>/Lancaster/i.test(x));
-        const context=lines.slice(Math.max(0,idx-5),idx+16).join(" | ").slice(0,1100).replaceAll("%","%25");
+        const context=lines.slice(Math.max(0,idx-5),idx+36).join(" | ").slice(0,1100).replaceAll("%","%25");
         console.log("::warning::Starr schedule context " + context);
       }
       if (!events.size)
