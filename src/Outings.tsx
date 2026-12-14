@@ -141,7 +141,18 @@ function Actions({ e }: { e: Session }) {
           window.open(e.sourceUrl, "_blank", "noopener,noreferrer")
         }
       >
-        Verify ↗
+        Verify{" "}
+        <svg
+          width="14"
+          height="14"
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
+          <path d="M4 12 12 4M5 4h7v7" />
+        </svg>
       </button>
       <Share e={e} />
       {!e.isCancelled && (
@@ -513,7 +524,7 @@ export default function Outings({ back }: { back: () => void }) {
                   rel="noreferrer"
                 >
                   <i className={h?.status} />
-                  <b>{names[i]} ↗</b>
+                  <b>{names[i]}</b>
                   <span>{h?.status || "Pending"}</span>
                   {h?.errorMessage && <small>{h.errorMessage}</small>}
                 </a>
@@ -593,7 +604,7 @@ export default function Outings({ back }: { back: () => void }) {
                   <div className="empty">
                     {busy ||
                       (!events.length
-                        ? "No schedule loaded. Use the facility links above to verify times."
+                        ? "No schedule loaded. Use the links under Sources to verify times."
                         : "No matching sessions.")}
                   </div>
                 )}
