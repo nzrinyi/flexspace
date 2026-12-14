@@ -1,3 +1,20 @@
+import {
+  Cloud,
+  Sun,
+  Moon,
+  CloudSun,
+  CloudMoon,
+  CloudFog,
+  CloudDrizzle,
+  CloudRain,
+  CloudSnow,
+  CloudLightning,
+  Wind,
+  X,
+  TriangleAlert,
+} from "lucide-react";
+import { windLevel, reminders } from "./outingsConditions";
+import { OutingAir } from "./OutingAir";
 import { useState, useRef, useEffect } from "react";
 import { home } from "./facilities";
 const current = [
@@ -6,12 +23,9 @@ const current = [
   "weather_code",
   "relative_humidity_2m",
   "wind_speed_10m",
-  "wind_direction_10m",
   "wind_gusts_10m",
   "cloud_cover",
-  "pressure_msl",
   "precipitation",
-  "dew_point_2m",
   "is_day",
 ] as const;
 const daily = [
@@ -112,7 +126,54 @@ const dateLabel = (date: string, short = false) =>
     weekday: short ? "short" : "long",
     ...(!short && { month: "short", day: "numeric" }),
   });
-function Metrics({ items }: { items: string[][] }) {
+function WeatherIcon({
+  code,
+  night = false,
+  size = 20,
+}: {
+  code: number;
+  night?: boolean;
+  size?: number;
+}) {
+  const Icon =
+    code === 0
+      ? night
+        ? Moon
+        : Sun
+      : code <= 2
+        ? night
+          ? CloudMoon
+          : CloudSun
+        : code === 3
+          ? Cloud
+          : code <= 48
+            ? CloudFog
+            : code <= 57
+              ? CloudDrizzle
+              : code >= 95
+                ? CloudLightning
+                : (code >= 71 && code <= 77) || code === 85 || code === 86
+                  ? CloudSnow
+                  : CloudRain;
+  return <Icon size={size} aria-hidden="true" className="weather-icon" />;
+}
+function Breeze({ speed, gust }: { speed: number; gust?: number }) {
+  if (!Number.isFinite(speed)) return <>—</>;
+  const level = windLevel(speed);
+  return (
+    <>
+      <span className={"breeze " + level}>
+        <Wind size={16} aria-hidden="true" />
+        {level}
+      </span>{" "}
+      {wind(speed)}
+      {gust != null && Number.isFinite(gust) && (
+        <small> · Gusts {wind(gust)}</small>
+      )}
+    </>
+  );
+}
+function Metrics({ items }: { items: [string, React.ReactNode][] }) {
   return (
     <dl className="metrics">
       {items.map(([label, v]) => (
@@ -180,6 +241,25 @@ export function OutingWeather({ today }: { today: string }) {
   const c = data?.current,
     d = data?.daily,
     h = data?.hourly;
+  const [dismissed, dismiss] = useState(() => {
+    try {
+      return localStorage.getItem("outings.dismissed");
+    } catch {
+      return null;
+    }
+  });
+  const alerts =
+    c && d
+      ? reminders(
+          today,
+          d.temperature_2m_max[0],
+          c.apparent_temperature,
+          d.precipitation_sum[0],
+          d.precipitation_probability_max[0],
+          d.snowfall_sum[0],
+        )
+      : [];
+  const reminderId = today + alerts.join("|");
   const tip =
     d &&
     c &&
@@ -202,15 +282,11 @@ export function OutingWeather({ today }: { today: string }) {
           if (popup.current) popup.current.scrollTop = 0;
         }}
       >
-        <svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true">
-          <circle cx="10" cy="10" r="7" fill="#ffbd48" />
-          <path
-            d="M9 23a5 5 0 0 1-1-10 7 7 0 0 1 14 1 4.5 4.5 0 0 1 0 9Z"
-            fill="white"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          />
-        </svg>
+        <WeatherIcon
+          code={c?.weather_code ?? 2}
+          night={c?.is_day === 0}
+          size={24}
+        />
         {c ? (
           <>
             <strong>
@@ -223,6 +299,23 @@ export function OutingWeather({ today }: { today: string }) {
         )}
         <b>Forecast ›</b>
       </button>
+      {alerts.length > 0 && dismissed !== reminderId && (
+        <aside className="weather-alert" role="status">
+          <TriangleAlert aria-hidden="true" size={18} />
+          <span>{alerts.join(" · ")} today</span>
+          <button
+            aria-label="Dismiss weather alert"
+            onClick={() => {
+              dismiss(reminderId);
+              try {
+                localStorage.setItem("outings.dismissed", reminderId);
+              } catch {}
+            }}
+          >
+            <X size={17} />
+          </button>
+        </aside>
+      )}
       <dialog
         className="weather-dialog"
         aria-label="Ottawa weather"
@@ -237,6 +330,11 @@ export function OutingWeather({ today }: { today: string }) {
             <section className="weather-now">
               <small>Now · {hour(c.time)} Ottawa time</small>
               <div>
+                <WeatherIcon
+                  code={c.weather_code}
+                  night={!c.is_day}
+                  size={32}
+                />{" "}
                 <strong>{temp(c.temperature_2m)}C</strong>{" "}
                 {condition(c.weather_code)}
               </div>
@@ -246,19 +344,13 @@ export function OutingWeather({ today }: { today: string }) {
                 items={[
                   [
                     "Wind",
-                    wind(c.wind_speed_10m) +
-                      " " +
-                      (["N", "NE", "E", "SE", "S", "SW", "W", "NW"][
-                        Math.round(c.wind_direction_10m / 45) % 8
-                      ] || ""),
+                    <Breeze speed={c.wind_speed_10m} gust={c.wind_gusts_10m} />,
                   ],
-                  ["Gusts", wind(c.wind_gusts_10m)],
                   ["Cloud cover", pct(c.cloud_cover)],
-                  ["Dew point", temp(c.dew_point_2m)],
-                  ["Pressure", unit(c.pressure_msl, " hPa")],
                   ["Precipitation", unit(c.precipitation, " mm", 1)],
                 ]}
               />
+              <OutingAir />
             </section>
             <h3>7-day forecast</h3>
             <div className="weather-days">
@@ -270,6 +362,7 @@ export function OutingWeather({ today }: { today: string }) {
                   onClick={() => choose(i)}
                 >
                   {dateLabel(date, true)}
+                  <WeatherIcon code={d.weather_code[i]} />
                   <b>{temp(d.temperature_2m_max[i])}</b>
                   <span>{temp(d.temperature_2m_min[i])}</span>
                 </button>
@@ -290,8 +383,13 @@ export function OutingWeather({ today }: { today: string }) {
                 ["Precip. chance", pct(d.precipitation_probability_max[day])],
                 ["Total precip.", unit(d.precipitation_sum[day], " mm", 1)],
                 ["Snowfall", unit(d.snowfall_sum[day], " cm", 1)],
-                ["Peak wind", wind(d.wind_speed_10m_max[day])],
-                ["Peak gusts", wind(d.wind_gusts_10m_max[day])],
+                [
+                  "Peak wind",
+                  <Breeze
+                    speed={d.wind_speed_10m_max[day]}
+                    gust={d.wind_gusts_10m_max[day]}
+                  />,
+                ],
                 ["Sunrise", hour(d.sunrise[day])],
                 ["Sunset", hour(d.sunset[day])],
                 ["Max UV", unit(d.uv_index_max[day], "", 1)],
@@ -307,14 +405,17 @@ export function OutingWeather({ today }: { today: string }) {
                   <details className="weather-hour" key={i}>
                     <summary>
                       <b>{hour(iso)}</b>
-                      <span>{condition(h.weather_code[i])}</span>
+                      <span>
+                        <WeatherIcon code={h.weather_code[i]} size={16} />{" "}
+                        {condition(h.weather_code[i])}
+                      </span>
                       <strong>{temp(h.temperature_2m[i])}</strong>
                       <span>{pct(h.precipitation_probability[i])}</span>
                     </summary>
                     <Metrics
                       items={[
                         ["Feels like", temp(h.apparent_temperature[i])],
-                        ["Wind", wind(h.wind_speed_10m[i])],
+                        ["Wind", <Breeze speed={h.wind_speed_10m[i]} />],
                         ["Humidity", pct(h.relative_humidity_2m[i])],
                         ["Precipitation", unit(h.precipitation[i], " mm", 1)],
                         ["Snowfall", unit(h.snowfall[i], " cm", 1)],
@@ -325,10 +426,6 @@ export function OutingWeather({ today }: { today: string }) {
                   </details>
                 ),
             )}
-            <p>
-              Hourly percentages show the chance of precipitation. Forecast by
-              Open-Meteo.
-            </p>
           </>
         ) : (
           <p>

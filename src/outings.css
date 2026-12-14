@@ -360,12 +360,6 @@
   .ow > .obar:first-child button {
     padding: 5px 8px;
   }
-  .ow > .obar:first-child button[aria-label="Settings"] {
-    font-size: 19px;
-    width: 44px;
-    background: transparent;
-    border: 0;
-  }
   .out header {
     padding: 17px 14px;
     border-radius: 18px;
@@ -414,18 +408,6 @@
     padding: 4px 1px;
     border: 0;
     border-radius: 13px;
-  }
-  .quick-row {
-    display: grid;
-    grid-template-columns: 1.2fr 1fr;
-    gap: 7px;
-    margin-top: 6px;
-  }
-  .quick-row select {
-    width: 100%;
-    min-width: 0;
-    border-radius: 13px;
-    padding: 6px 10px;
   }
   .out h2 {
     display: flex;
@@ -618,11 +600,6 @@
   border: none;
   padding: 0;
   margin: 0;
-}
-.out .quick-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 .out .date-nav {
   justify-content: space-between;
@@ -845,9 +822,6 @@
   .out .opanel .obar button:not(.on) {
     background: transparent;
   }
-  .out .quick-row {
-    display: grid;
-  }
   .out .weather-toggle {
     gap: 7px;
     padding: 9px;
@@ -889,5 +863,137 @@
   }
   .weather-toggle span {
     display: none;
+  }
+}
+.out .ow > .obar:first-child .tool-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: #145951;
+}
+.out .tool-icon:active {
+  background: #d5efe9;
+}
+.spinning {
+  animation: ospin 1s linear infinite;
+}
+.out .outing-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.out .outing-pills button {
+  min-height: 40px;
+  padding: 7px 13px;
+  white-space: nowrap;
+}
+.out .outing-pills button[aria-pressed="true"] {
+  background: #145951;
+  border-color: #145951;
+  color: white;
+}
+.out .places {
+  margin: 10px 0 12px;
+}
+.out .places button {
+  font-size: 13px;
+  background: transparent;
+}
+.out .places button[aria-pressed="true"] {
+  background: #d5efe9;
+  color: #145951;
+  border-color: #8ccabf;
+}
+.out .weather-alert {
+  margin: 6px 0;
+  background: #fff0cc;
+  color: #74410c;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.weather-alert > svg {
+  flex-shrink: 0;
+}
+.out .weather-alert button {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+.out .weather-icon {
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.out .weather-days button {
+  justify-items: center;
+}
+.out .weather-hour summary span:first-of-type {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.out .out-air {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffffa6;
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 14px;
+}
+.out .out-air strong {
+  font: 700 14px system-ui;
+}
+.out .breeze {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #126543;
+}
+.out .Breezy {
+  color: #975707;
+}
+.out .Strong {
+  color: #ae332b;
+}
+.out .metrics small {
+  font: inherit;
+}
+@media (max-width: 900px) {
+  .out .opanel {
+    display: block;
+  }
+  .out .outing-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 4px 0;
+    overscroll-behavior-x: contain;
+  }
+  .out .outing-pills button {
+    flex-shrink: 0;
+    padding: 6px 11px;
+    min-height: 44px;
+  }
+  .out .places {
+    margin-top: 0;
+  }
+}
+@media (max-width: 400px) {
+  .weather-now .metrics > div:first-child {
+    grid-column: 1/-1;
   }
 }

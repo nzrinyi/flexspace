@@ -1,3 +1,4 @@
+import { Settings, RefreshCw } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import {
   collection,
@@ -259,7 +260,7 @@ export default function Outings({ back }: { back: () => void }) {
     [mode, view] = useState("Today"),
     [offset, page] = useState(0),
     [selected, select] = useState<Session>(),
-    [sort, order] = useState("Time");
+    [place, setPlace] = useState("");
   const modal = useRef<HTMLDialogElement>(null);
   const today = dateKey(now),
     tomorrow = shift(today, 1);
@@ -374,30 +375,15 @@ export default function Outings({ back }: { back: () => void }) {
     .filter(
       (e) =>
         Date.parse(e.endIso) > now &&
+        (!place || e.facilityId === place) &&
         (cat === "All" ||
           e.category === cat.toLowerCase() ||
           (cat === "Swimming" && e.category === "swim")),
     )
-    .sort(
-      (a, b) =>
-        (sort === "Drive time" ? a.driveMinutes - b.driveMinutes : 0) ||
-        a.startIso.localeCompare(b.startIso) ||
-        a.driveMinutes - b.driveMinutes,
-    );
+    .sort((a, b) => Date.parse(a.startIso) - Date.parse(b.startIso));
   const first = shift(today, 7 * offset);
   const start = shift(first, -((day(first).getUTCDay() + 6) % 7));
   const categories = ["All", "Swimming", "Gymnastics", "Library", "Skating"];
-  const sortControl = (
-    <select
-      aria-label="Sort by"
-      value={sort}
-      onChange={(e) => order(e.target.value)}
-    >
-      {["Time", "Drive time"].map((x) => (
-        <option key={x}>{x}</option>
-      ))}
-    </select>
-  );
   const groups: [string, Session[]][] = [
     [
       "Happening now",
@@ -439,11 +425,22 @@ export default function Outings({ back }: { back: () => void }) {
         <div className="obar">
           <button onClick={back}>‹ Flex Space</button>
           <small>{ago(latest || "", now)}</small>
-          <button aria-label="Settings" onClick={() => open()}>
-            ⚙
+          <button
+            className="tool-icon"
+            aria-label="Settings"
+            title="Settings"
+            onClick={() => open()}
+          >
+            <Settings size={21} />
           </button>
-          <button className="on" disabled={!!busy} onClick={() => refresh()}>
-            {busy ? <span role="status">{busy}</span> : "↻ Refresh"}
+          <button
+            className="tool-icon"
+            aria-label={busy || "Refresh"}
+            title={busy || "Refresh"}
+            disabled={!!busy}
+            onClick={() => refresh()}
+          >
+            <RefreshCw size={21} className={busy ? "spinning" : ""} />
           </button>
         </div>
         <header>
@@ -573,20 +570,51 @@ export default function Outings({ back }: { back: () => void }) {
               </button>
             ))}
           </div>
-          <div className="quick-row">
-            <select
-              aria-label="Activity"
-              value={cat}
-              onChange={(e) => category(e.target.value)}
-            >
-              {categories.map((x) => (
-                <option key={x} value={x}>
-                  {x === "All" ? "All activities" : x}
-                </option>
-              ))}
-            </select>
-            {sortControl}
+          <div className="outing-pills" role="group" aria-label="Activities">
+            {categories.map((x) => (
+              <button
+                key={x}
+                aria-pressed={cat === x}
+                onClick={() => {
+                  category(x);
+                  setPlace("");
+                }}
+              >
+                {x}
+              </button>
+            ))}
           </div>
+        </div>
+        <div
+          className="outing-pills places"
+          role="group"
+          aria-label="Facilities"
+        >
+          <button aria-pressed={!place} onClick={() => setPlace("")}>
+            All facilities
+          </button>
+          {facilities.map((f, i) => {
+            if (
+              cat !== "All" &&
+              !(cat === "Swimming"
+                ? f.category === "swim"
+                : cat === "Skating"
+                  ? f.facilityId === "st-laurent-complex"
+                  : f.category === cat.toLowerCase())
+            )
+              return null;
+            return (
+              <button
+                key={f.facilityId}
+                aria-pressed={place === f.facilityId}
+                onClick={() =>
+                  setPlace(place === f.facilityId ? "" : f.facilityId)
+                }
+              >
+                {names[i]}
+              </button>
+            );
+          })}
         </div>
         {mode === "Today" ? (
           groups.map(([title, items], i) =>
@@ -668,10 +696,6 @@ export default function Outings({ back }: { back: () => void }) {
             </div>
           </>
         )}
-        <p>Drive estimates from 103 Prince Albert St · Ottawa local time</p>
-        <p>
-          Recreation schedules © City of Ottawa · OttRec data © Patrick Gaskin
-        </p>
         <dialog
           ref={modal}
           className="out-detail"
