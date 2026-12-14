@@ -1,3 +1,4 @@
+import { centralSchedule } from "./parsers/starr.js";
 import { chromium } from "playwright";
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -13,7 +14,9 @@ const db = dry
       }),
     );
 const today = DateTime.now().setZone("America/Toronto").startOf("day");
-const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+});
 try {
   for (const f of facilities) {
     const status = db?.collection("sync_status").doc(f.facilityId);
@@ -26,24 +29,27 @@ try {
       });
       if (!response?.ok()) throw Error("HTTP " + response?.status());
       await page.waitForTimeout(2500);
+      let html = await page.content();
       if (f.category === "gymnastics") {
-        const central=page.getByText(/^Central\s*[-–]\s*2766 Lancaster Rd/i).first()
-        if(await central.count()){
-          const info=await central.evaluate(el=>({tag:el.outerHTML.slice(0,300),href:el.closest("a")?.getAttribute("href")}))
-          if(!info.href || info.href.startsWith("#")){
-            await central.evaluate(el=>{if(el.tagName==="OPTION"){el.selected=true;el.closest("select").dispatchEvent(new Event("change",{bubbles:true}))}else el.click()})
-            await page.waitForTimeout(2500)
-          }
-          const lines=(await page.locator("body").innerText()).split("\n").map(x=>x.trim()).filter(Boolean)
-          const i=lines.findIndex(x=>/2766 Lancaster/i.test(x))
-          console.log("::notice::Central "+JSON.stringify(info)+" "+lines.slice(i,i+26).join(" | ").slice(0,900))
+        const options = page
+          .locator('select option[value="1"]')
+          .filter({ hasText: /Central - 2766 Lancaster Rd/i });
+        for (const option of await options.all()) {
+          await option.evaluate((el) => {
+            el.selected = true;
+            el.closest("select").dispatchEvent(
+              new Event("change", { bubbles: true }),
+            );
+          });
         }
+        await page.waitForTimeout(2500);
+        const selected = await options.evaluateAll(
+          (list) => list.length && list.every((x) => x.selected),
+        );
+        if (selected)
+          html = centralSchedule(await page.locator("body").innerText());
       }
-      const events = parse(
-        await page.content(),
-        { ...f, sourceUrl: page.url() },
-        today,
-      );
+      const events = parse(html, { ...f, sourceUrl: page.url() }, today);
       if (!events.size)
         throw Error("No valid sessions found. Saved schedule retained.");
       console.log(f.facilityName, events.size);
@@ -73,9 +79,17 @@ try {
         errorMessage: null,
       });
       await batch.commit();
+      console.log(
+        "::notice::Saved " + events.size + " sessions for " + f.facilityId,
+      );
     } catch (e) {
       console.error(f.facilityId, e.message);
-      const reason = e.code === 7 ? "Firestore permission denied" : e.message.startsWith("HTTP ") || e.message.startsWith("No valid") ? e.message : "Failed at " + (e.code || e.name);
+      const reason =
+        e.code === 7
+          ? "Firestore permission denied"
+          : e.message.startsWith("HTTP ") || e.message.startsWith("No valid")
+            ? e.message
+            : "Failed at " + (e.code || e.name);
       console.log("::error::" + f.facilityId + " " + reason);
       process.exitCode = 1;
       if (status) {

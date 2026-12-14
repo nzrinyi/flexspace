@@ -57,3 +57,29 @@ test("holiday schedule replaces regular times and excludes wave swim from Play F
   assert.equal(a[1].isPlayFree, false);
   assert.equal(a[1].startTime, "14:00");
 });
+import { centralSchedule } from "./parsers/starr.js";
+test("Central dropdown with two Friday sessions", () => {
+  const html = centralSchedule(`WINTER SESSION
+2026-2027
+Dec 06 to Mar 13
+Please select a location...
+Central - 2766 Lancaster Rd
+West End- 1140 Morrison Dr
+Orleans - 520 Lacolle Way
+MONDAY
+11:45 AM
+WEDNESDAY
+10:15 AM
+THURSDAY
+11:45 AM
+FRIDAY
+09:15 AM
+10:30 AM
+SPRING SESSION
+2027
+Mar 21 to Jun 19
+Central - 2766 Lancaster Rd
+MONDAY
+10:00 AM`);
+  assert.equal(parse(html, facilities[4], d).size, 15);
+});
