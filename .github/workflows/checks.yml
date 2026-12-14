@@ -16,5 +16,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: |
+          npm run preview -- --port 4173 &
+          sleep 3
+          node check-mobile.js
