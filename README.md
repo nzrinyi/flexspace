@@ -160,8 +160,25 @@ Choose Little Outings from the app menu or open `/?app=outings`. Use Node 24. Ru
    node scrape.js --dry-run
    ```
 
-4. In Actions → Ottawa drop-ins choose Run workflow on main for the initial sync. The schedule runs Sundays at 23:00 UTC (6 pm EST or 7 pm EDT). Each successful source replaces its future sessions atomically for the rolling 21-day schedule. Zero results and failures preserve data, update sync_status and fail the job. Check the logs and compare with source links if a parser needs updating. Nonzero partial results can still replace a schedule. Past documents are retained.
+4. In Actions → Ottawa drop-ins choose Run workflow on main for the initial sync. The schedule runs Sundays at 23:00 UTC (6 pm EST or 7 pm EDT). A successful city or Starr scrape replaces its returned categories atomically within the rolling schedule. Empty or failed sources preserve saved sessions and report a diagnostic in sync_status. Partial runs can succeed when another source returns events. If every source fails the job fails. Check the logs and compare with source links if a parser needs updating. Nonzero partial results can still replace a schedule. Past documents are retained.
 
 ### Optional on-demand scraping
 
 In GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens, generate a token with a short expiration, the correct resource owner, only this repository and Repository permissions → Actions → Read and write. Approve any required organization request. Open the gear in Little Outings, enter owner/repository and the token, and save. Refresh dispatches scrape.yml on main and checks every ten seconds for up to ten minutes. Without a token it reads Firestore only. The token can run other workflows too. Local storage is unencrypted and accessible by other scripts on the same origin. Use only a trusted browser, clear both fields and save to remove it, and revoke unused tokens.
+
+### City schedules and Quick Import
+
+Every run opens the city recreation homepage and facility pages in a shared Canadian English browser context. If the City denies requests, the source shows HTTP 403 and its previous events remain available. To update that facility manually, open Little Outings → Settings, configure the Actions token as above, choose the facility, paste a public schedule and select **Save and import**. Only paste public data. Workflow inputs may appear in Actions logs and published notes.
+
+Use a dated HTML table, a tab-separated schedule with a date range heading, or individual rows like the examples below. Replace dates and times with published values in the next 21 days. Times use Ottawa local time.
+
+```text
+2026-12-19 Parent and Tot Skating 09:30–10:30 Play Free
+2026-12-19 Public Swim 11:00–12:30 Cancelled
+```
+
+Quick Import accepts up to 40,000 characters. It runs alongside the automated scrape. It adds or updates matching IDs without deleting other events. Mark cancellations explicitly. Only St-Laurent Complex accepts skating. Check the facility status and the source link after importing.
+
+### Library programs
+
+The library redirects to its Timely calendar. The scraper follows Load more or numbered results for up to ten batches or 21 days, whichever comes first. In busy weeks this can cover only a few days. It opens matching cards to capture each official occurrence URL. Library results merge with previously collected sessions. Empty branches show a warning. Check the linked program for registration and cancellation changes before attending.
