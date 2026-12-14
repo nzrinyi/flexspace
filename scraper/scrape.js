@@ -34,6 +34,7 @@ try {
       if (!events.size)
         throw Error("No valid sessions found. Saved schedule retained.");
       console.log(f.facilityName, events.size);
+      console.log("::notice::" + f.facilityId + " parsed " + events.size);
       if (dry) {
         console.log([...events.values()]);
         continue;
@@ -61,6 +62,8 @@ try {
       await batch.commit();
     } catch (e) {
       console.error(f.facilityId, e.message);
+      const reason = e.code === 7 ? "Firestore permission denied" : e.message.startsWith("HTTP ") || e.message.startsWith("No valid") ? e.message : "Failed at " + (e.code || e.name);
+      console.log("::error::" + f.facilityId + " " + reason);
       process.exitCode = 1;
       if (status) {
         const previous = (await status.get()).data();
