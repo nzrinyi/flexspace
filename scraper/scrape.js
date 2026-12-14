@@ -31,7 +31,7 @@ try {
         if(await central.count()){
           const info=await central.evaluate(el=>({tag:el.outerHTML.slice(0,300),href:el.closest("a")?.getAttribute("href")}))
           if(!info.href || info.href.startsWith("#")){
-            await central.click({timeout:5000})
+            await central.evaluate(el=>{if(el.tagName==="OPTION"){el.selected=true;el.closest("select").dispatchEvent(new Event("change",{bubbles:true}))}else el.click()})
             await page.waitForTimeout(2500)
           }
           const lines=(await page.locator("body").innerText()).split("\n").map(x=>x.trim()).filter(Boolean)
