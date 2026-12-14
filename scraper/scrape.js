@@ -21,7 +21,10 @@ const city = await context(browser);
 let libraryResults,
   successes = 0;
 try {
-  for (const f of facilities) {
+  for (const f of [...facilities].sort(
+    (a, b) =>
+      Number(b.category === "gymnastics") - Number(a.category === "gymnastics"),
+  )) {
     const status = db?.collection("sync_status").doc(f.facilityId);
     const lastAttempt = new Date().toISOString();
     const page =
@@ -59,11 +62,19 @@ try {
           } else warning = "Quick Import found no valid sessions";
         }
       } else {
-        const response = await page.goto(f.sourceUrl, {
-          waitUntil: "domcontentloaded",
-          timeout: 45000,
-        });
-        if (!response?.ok()) throw Error("HTTP " + response?.status());
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const response = await page.goto(f.sourceUrl, {
+              waitUntil: "domcontentloaded",
+              timeout: 45000,
+            });
+            if (!response?.ok()) throw Error("HTTP " + response?.status());
+            break;
+          } catch (error) {
+            if (attempt || error.message.startsWith("HTTP 4")) throw error;
+            await page.waitForTimeout(3000);
+          }
+        }
         await page.waitForTimeout(2500);
         let html = await page.content();
         if (f.category === "gymnastics") {
@@ -88,7 +99,9 @@ try {
         events = parse(html, { ...f, sourceUrl: page.url() }, today);
       }
       if (!events?.size)
-        throw Error("No valid sessions found. Saved schedule retained.");
+        throw Error(
+          warning || "No valid sessions found. Saved schedule retained.",
+        );
       console.log(f.facilityName, events.size);
       console.log("::notice::" + f.facilityId + " parsed " + events.size);
       if (dry) {
@@ -130,14 +143,17 @@ try {
       );
     } catch (e) {
       console.error(f.facilityId, e.message);
-      const reason =
-        e.code === 7
-          ? "Firestore permission denied"
-          : e.message === blocked ||
-              e.message.startsWith("HTTP ") ||
-              e.message.startsWith("No valid")
-            ? e.message
-            : "Failed at " + (e.code || e.name);
+      const emptyLibrary = f.category === "library" && events?.size === 0;
+      const reason = emptyLibrary
+        ? "No matching programs in the library listings checked. Saved sessions retained."
+        : (e.message.match(/net::ERR_[A-Z_]+/)?.[0] ??
+          (e.code === 7
+            ? "Firestore permission denied"
+            : e.message === blocked ||
+                e.message.startsWith("HTTP ") ||
+                e.message.startsWith("No valid")
+              ? e.message
+              : "Failed at " + (e.code || e.name)));
       console.log("::warning::" + f.facilityId + " " + reason);
       if (e.code === 7) process.exitCode = 1;
       if (status) {
@@ -146,7 +162,7 @@ try {
           lastAttempt,
           lastSuccess: previous?.lastSuccess ?? null,
           eventCount: 0,
-          status: "error",
+          status: emptyLibrary ? "warning" : "error",
           errorMessage: reason,
         });
       }

@@ -26,6 +26,7 @@ type Session = (typeof facilities)[number] & {
 type Health = {
   lastSuccess: string;
   lastAttempt: string;
+  eventCount: number;
   status: string;
   errorMessage: string;
 };
@@ -239,7 +240,8 @@ export default function Outings({ back }: { back: () => void }) {
             ({ facilityId: id }) =>
               h[id]?.lastAttempt &&
               h[id].lastAttempt !== health[id]?.lastAttempt &&
-              (h[id].status === "error" ||
+              (h[id].eventCount === 0 ||
+                h[id].status === "error" ||
                 results.some(
                   (e) =>
                     e.facilityId === id &&
@@ -247,7 +249,12 @@ export default function Outings({ back }: { back: () => void }) {
                 )),
           )
         ) {
-          say("Refresh finished. Check facility status below.");
+          say(
+            inputs
+              ? h[inputs.facility]?.errorMessage ||
+                  "Import finished. Check the schedule."
+              : "Refresh finished. Check facility status below.",
+          );
           return;
         }
       }
@@ -399,7 +406,17 @@ export default function Outings({ back }: { back: () => void }) {
         </div>
         {msg && <p role="status">{msg}</p>}
         {Object.values(health).some((x) => x.status === "error") && (
-          <p>Red facilities failed to sync. Saved times may be outdated.</p>
+          <p>
+            Red facilities failed to sync. Saved times may be outdated.{" "}
+            {Object.values(health).some((x) =>
+              x.errorMessage?.includes("HTTP 403"),
+            ) && (
+              <>
+                Ottawa blocked automatic updates.{" "}
+                <button onClick={() => open()}>Paste schedule</button>
+              </>
+            )}
+          </p>
         )}
         <div className="opanel">
           <div className="obar">
