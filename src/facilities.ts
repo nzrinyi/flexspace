@@ -35,8 +35,37 @@ export const facilities = [
     45.3941,
     -75.6114,
   ],
+  [
+    "opl-st-laurent",
+    "OPL – St-Laurent Branch",
+    "515 Coté St, Ottawa, ON",
+    45.4359,
+    -75.6438,
+  ],
+  [
+    "opl-vanier",
+    "OPL – Vanier Branch",
+    "310 Pères-Blancs Ave, Ottawa, ON",
+    45.4352,
+    -75.6626,
+  ],
+  [
+    "opl-rideau",
+    "OPL – Rideau Branch",
+    "377 Rideau St, Ottawa, ON",
+    45.4309,
+    -75.6786,
+  ],
+  [
+    "opl-elmvale-acres",
+    "OPL – Elmvale Acres Branch",
+    "1910 St. Laurent Blvd, Ottawa, ON",
+    45.4015,
+    -75.625,
+  ],
 ].map((row) => {
   const [facilityId, facilityName, address] = row.map(String);
+  const library = facilityId.startsWith("opl-");
   const gym = facilityId === "starr-central";
   const distanceKm =
     Math.round(
@@ -48,10 +77,12 @@ export const facilities = [
     address,
     distanceKm,
     driveMinutes: Math.ceil(distanceKm * 1.7 + 1),
-    category: gym ? "gymnastics" : "swim",
-    sourceUrl: gym
-      ? "https://www.starrgymnastics.ca/programs-drop-in-playtime.php"
-      : "https://ottawa.ca/en/recreation-and-parks/facilities/place-listing/" +
-        facilityId,
+    category: library ? "library" : gym ? "gymnastics" : "swim",
+    sourceUrl: library
+      ? "https://booking.biblioottawalibrary.ca/program"
+      : gym
+        ? "https://www.starrgymnastics.ca/programs-drop-in-playtime.php"
+        : "https://ottawa.ca/en/recreation-and-parks/facilities/place-listing/" +
+          facilityId,
   };
 });

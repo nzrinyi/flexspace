@@ -275,3 +275,39 @@
     font-size: 22px;
   }
 }
+.out .library {
+  background: #f2eafb;
+  color: #603883;
+  border-color: #dfceef;
+}
+.out .skating {
+  background: #e1f7ef;
+  color: #175849;
+  border-color: #b8e6d6;
+}
+.out .activity-kind {
+  display: inline-block;
+  text-transform: capitalize;
+  font-weight: 700;
+  background: #ffffffb8;
+  padding: 2px 8px;
+  border-radius: 12px;
+  margin: 0 8px 6px 0;
+  font-size: 12px;
+}
+.ogrid .activity-kind {
+  display: block;
+  width: fit-content;
+  margin-right: 0;
+  font-size: 11px;
+  padding: 2px 4px;
+}
+.out form textarea,
+.out form select {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  padding: 10px;
+  border: 1px solid #aac4bd;
+  border-radius: 10px;
+}

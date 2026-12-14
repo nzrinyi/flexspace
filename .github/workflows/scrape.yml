@@ -3,6 +3,15 @@ on:
   schedule:
     - cron: '0 23 * * 0'
   workflow_dispatch:
+    inputs:
+      facility:
+        description: Optional city facility ID for Quick Import
+        type: string
+        required: false
+      schedule:
+        description: Public schedule text or HTML
+        type: string
+        required: false
 permissions:
   contents: read
 concurrency: ottawa-schedules
@@ -21,6 +30,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: google-chrome --version
-      - run: node check-pages.js
+      - run: node scrape.js --dry-run
         env:
+          IMPORT_ID: ${{ inputs.facility }}
+          IMPORT_TEXT: ${{ inputs.schedule }}
           CHROMIUM_PATH: /usr/bin/google-chrome

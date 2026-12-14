@@ -83,3 +83,37 @@ MONDAY
 10:00 AM`);
   assert.equal(parse(html, facilities[4], d).size, 15);
 });
+import { quickImport } from "./parsers/ottawaRecParser.js";
+import { parseProgram } from "./parsers/oplLibraryParser.js";
+test("City imports limit skating to St-Laurent, retain cancellations, exclude adults", () => {
+  const rows =
+    "2026-12-19 Parent and Tot Skating 09:30–10:30 Play Free Cancelled\n2026-12-19 Adult Skating 11:00–12:00\n2026-12-20 Public Swim 10:00–11:00";
+  const a = [...quickImport(rows, facilities[0], d).values()];
+  assert.equal(a.length, 2);
+  assert.equal(a[0].category, "skating");
+  assert.ok(a[0].isPlayFree && a[0].isCancelled);
+  assert.equal(quickImport(rows, facilities[1], d).size, 1);
+  const table =
+    "December 28 to January 3\nActivity\tMonday\tFriday\nFamily skating\t1 pm to 2 pm\t3 pm to 4 pm";
+  assert.equal(quickImport(table, facilities[0], d).size, 2);
+});
+test("OPL branch, time, registration, age, follow-up and cancellation", () => {
+  const row = {
+    id: "timely-event-list-1211-20261215103000",
+    title: "Bilingual Family Storytime",
+    text: "@ Vanier\n- Picture book area\n 15 December\n 10:30am — 11:00am\nOntario\nDrop-in event\nStay & Play at 11:00am\nCancelled",
+  };
+  const e = parseProgram(row, d);
+  assert.equal(e.facilityId, "opl-vanier");
+  assert.equal(e.endTime, "11:00");
+  assert.ok(e.isCancelled && e.isPlayFree);
+  assert.match(e.notes, /Drop-in.*11:00/);
+  assert.equal(
+    parseProgram({ ...row, title: "Stay and Play (6–12)" }, d),
+    undefined,
+  );
+  assert.equal(
+    parseProgram({ ...row, text: row.text.replace("Vanier", "Main") }, d),
+    undefined,
+  );
+});

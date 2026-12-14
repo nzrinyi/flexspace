@@ -1,5 +1,7 @@
 import { centralSchedule } from "./parsers/starr.js";
-import { chromium } from "playwright";
+import { launch, context } from "./browser.js";
+import { recreation, quickImport, blocked } from "./parsers/ottawaRecParser.js";
+import { library } from "./parsers/oplLibraryParser.js";
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
@@ -14,47 +16,83 @@ const db = dry
       }),
     );
 const today = DateTime.now().setZone("America/Toronto").startOf("day");
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH,
-});
+const browser = await launch();
+const city = await context(browser);
+let libraryResults,
+  successes = 0;
 try {
   for (const f of facilities) {
     const status = db?.collection("sync_status").doc(f.facilityId);
     const lastAttempt = new Date().toISOString();
-    const page = await browser.newPage();
+    const page =
+      f.category === "swim" ? await city.newPage() : await browser.newPage();
+    let warning = null,
+      events;
+    const importing =
+      process.env.IMPORT_ID === f.facilityId &&
+      process.env.IMPORT_TEXT &&
+      f.category === "swim";
     try {
-      const response = await page.goto(f.sourceUrl, {
-        waitUntil: "domcontentloaded",
-        timeout: 45000,
-      });
-      if (!response?.ok()) throw Error("HTTP " + response?.status());
-      await page.waitForTimeout(2500);
-      let html = await page.content();
-      if (f.category === "gymnastics") {
-        const options = page
-          .locator('select option[value="1"]')
-          .filter({ hasText: /Central - 2766 Lancaster Rd/i });
-        for (const option of await options.all()) {
-          await option.evaluate((el) => {
-            el.selected = true;
-            el.closest("select").dispatchEvent(
-              new Event("change", { bubbles: true }),
-            );
-          });
+      if (f.category === "library") {
+        libraryResults ??= library(page, today);
+        events = (await libraryResults).get(f.facilityId);
+      } else if (f.category === "swim") {
+        try {
+          events = await recreation(page, f, today);
+        } catch (e) {
+          if (!importing) throw e;
+          warning =
+            e.message === blocked ? blocked : "City schedule unavailable";
         }
+        if (importing) {
+          const manual = quickImport(process.env.IMPORT_TEXT, f, today);
+          if (manual.size) {
+            events ??= new Map();
+            for (const [id, e] of manual)
+              events.set(id, { ...e, imported: true });
+            warning = [
+              warning,
+              "Quick Import saved " + manual.size + " sessions",
+            ]
+              .filter(Boolean)
+              .join(". ");
+          } else warning = "Quick Import found no valid sessions";
+        }
+      } else {
+        const response = await page.goto(f.sourceUrl, {
+          waitUntil: "domcontentloaded",
+          timeout: 45000,
+        });
+        if (!response?.ok()) throw Error("HTTP " + response?.status());
         await page.waitForTimeout(2500);
-        const selected = await options.evaluateAll(
-          (list) => list.length && list.every((x) => x.selected),
-        );
-        if (selected)
-          html = centralSchedule(await page.locator("body").innerText());
+        let html = await page.content();
+        if (f.category === "gymnastics") {
+          const options = page
+            .locator('select option[value="1"]')
+            .filter({ hasText: /Central - 2766 Lancaster Rd/i });
+          for (const option of await options.all()) {
+            await option.evaluate((el) => {
+              el.selected = true;
+              el.closest("select").dispatchEvent(
+                new Event("change", { bubbles: true }),
+              );
+            });
+          }
+          await page.waitForTimeout(2500);
+          const selected = await options.evaluateAll(
+            (list) => list.length && list.every((x) => x.selected),
+          );
+          if (selected)
+            html = centralSchedule(await page.locator("body").innerText());
+        }
+        events = parse(html, { ...f, sourceUrl: page.url() }, today);
       }
-      const events = parse(html, { ...f, sourceUrl: page.url() }, today);
-      if (!events.size)
+      if (!events?.size)
         throw Error("No valid sessions found. Saved schedule retained.");
       console.log(f.facilityName, events.size);
       console.log("::notice::" + f.facilityId + " parsed " + events.size);
       if (dry) {
+        successes++;
         console.log([...events.values()]);
         continue;
       }
@@ -64,7 +102,13 @@ try {
         .where("facilityId", "==", f.facilityId)
         .get();
       for (const doc of old.docs)
-        if (doc.data().date >= today.toISODate() && !events.has(doc.id))
+        if (
+          !importing &&
+          f.category !== "library" &&
+          doc.data().date >= today.toISODate() &&
+          !events.has(doc.id) &&
+          [...events.values()].some((e) => e.category === doc.data().category)
+        )
           batch.delete(doc.ref);
       const now = new Date().toISOString();
       for (const [id, e] of events)
@@ -73,12 +117,14 @@ try {
         lastAttempt,
         lastSuccess: now,
         eventCount: events.size,
-        status: [...events.values()].some((e) => e.holidayWarning)
-          ? "warning"
-          : "ok",
-        errorMessage: null,
+        status:
+          warning || [...events.values()].some((e) => e.holidayWarning)
+            ? "warning"
+            : "ok",
+        errorMessage: warning,
       });
       await batch.commit();
+      successes++;
       console.log(
         "::notice::Saved " + events.size + " sessions for " + f.facilityId,
       );
@@ -87,11 +133,13 @@ try {
       const reason =
         e.code === 7
           ? "Firestore permission denied"
-          : e.message.startsWith("HTTP ") || e.message.startsWith("No valid")
+          : e.message === blocked ||
+              e.message.startsWith("HTTP ") ||
+              e.message.startsWith("No valid")
             ? e.message
             : "Failed at " + (e.code || e.name);
-      console.log("::error::" + f.facilityId + " " + reason);
-      process.exitCode = 1;
+      console.log("::warning::" + f.facilityId + " " + reason);
+      if (e.code === 7) process.exitCode = 1;
       if (status) {
         const previous = (await status.get()).data();
         await status.set({
@@ -99,8 +147,7 @@ try {
           lastSuccess: previous?.lastSuccess ?? null,
           eventCount: 0,
           status: "error",
-          errorMessage:
-            "Schedule unavailable. Check the source and workflow logs.",
+          errorMessage: reason,
         });
       }
     } finally {
@@ -110,3 +157,5 @@ try {
 } finally {
   await browser.close();
 }
+
+if (!successes) process.exitCode = 1;

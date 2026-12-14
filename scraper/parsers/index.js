@@ -3,8 +3,19 @@ import { holiday } from "../holidays.js";
 import { windowFor, dated, slots } from "./dates.js";
 const cancel = /cancel|closed|no swim|no class/i;
 const day = /\b(mon|tue|wed|thu|fri|sat|sun)/i;
-function activity(s, splash) {
-  if (/lane|adult|senior|women|fitness/i.test(s)) return;
+function matchActivity(s, splash, skating) {
+  if (/lane|adult|senior|women|fitness|hockey|18\+/i.test(s)) return;
+  if (skating) {
+    const skate = s.match(
+      /\b(parent\s+(?:and|&)\s+tot|public|family) skating\b/i,
+    );
+    if (skate)
+      return /^parent/i.test(skate[1])
+        ? "Parent and Tot Skating"
+        : /^public/i.test(skate[1])
+          ? "Public Skating"
+          : "Family Skating";
+  }
   const match = s.match(
     splash
       ? /\b(public|wave) swim\b/i
@@ -27,6 +38,8 @@ export function parse(html, facility, today) {
   const $ = load(html),
     gym = facility.category === "gymnastics",
     splash = facility.facilityId === "splash-wave-pool";
+  const activity = (s) =>
+    matchActivity(s, splash, facility.facilityId === "st-laurent-complex");
   $("script,style,nav,footer").remove();
   $("br").replaceWith("\n");
   const read = (e) => $(e).text().replace(/\s+/g, " ").trim();
@@ -90,6 +103,7 @@ export function parse(html, facility, today) {
           id,
           event: {
             ...facility,
+            category: title.endsWith("Skating") ? "skating" : facility.category,
             title,
             date,
             startTime,
@@ -98,7 +112,7 @@ export function parse(html, facility, today) {
             endIso: iso(endTime),
             isPlayFree:
               !gym &&
-              weekday === "sat" &&
+              (weekday === "sat" || title.endsWith("Skating")) &&
               !/^Wave/.test(title) &&
               /play free/i.test(context),
             isCancelled: !!note,
@@ -130,11 +144,20 @@ export function parse(html, facility, today) {
             ),
           ) || "",
       );
-    let best = Infinity;
+    const best = new Map();
+    const kind = (title) => (title.endsWith("Skating") ? "skating" : "swim");
+    function record(title, span) {
+      best.set(kind(title), Math.min(best.get(kind(title)) ?? Infinity, span));
+    }
     for (const { headers, rows } of tables) {
       if (gym && !central(headers)) continue;
       const grid =
-        rows.find((r) => r.filter((x) => day.test(x)).length >= 2) || [];
+        rows.find(
+          (r) =>
+            r.filter((x) => day.test(x)).length >= 1 &&
+            !activity(r[0] || "") &&
+            !r.some((x) => slots(x, false).length),
+        ) || [];
       const datedGrid = grid.some((x) => dated(x, d) !== null);
       const col = grid.findIndex((x) => (datedGrid ? dated(x, d) : matches(x)));
       if (datedGrid && col < 0) continue;
@@ -155,7 +178,7 @@ export function parse(html, facility, today) {
           columns.forEach((x, k) => {
             const title = activity(x, splash);
             if (title && r[k]) {
-              best = Math.min(best, span);
+              record(title, span);
               add(title, r[k], x + " " + r[k], span, header);
             }
           });
@@ -169,7 +192,7 @@ export function parse(html, facility, today) {
           row = r.join(" ");
         const title = gym ? "Drop-in Playtime" : activity(label, splash);
         if (!title || r === grid) continue;
-        best = Math.min(best, span);
+        record(title, span);
         const cell =
           col >= 0
             ? r[col + Number(grid.length < r.length)]
@@ -202,7 +225,8 @@ export function parse(html, facility, today) {
         add("Drop-in Playtime", cell, line + " " + cell, span, header);
       });
     for (const x of candidates)
-      if (gym || x.span === best) events.set(x.id, x.event);
+      if (gym || x.span === best.get(x.event.category))
+        events.set(x.id, x.event);
   }
   return events;
 }

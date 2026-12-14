@@ -110,6 +110,9 @@ function Actions({ e }: { e: Session }) {
 function Card({ e }: { e: Session }) {
   return (
     <article className={e.category}>
+      <span className="activity-kind">
+        {e.category === "swim" ? "Swimming" : e.category}
+      </span>
       <b>
         {time(e.startTime)} – {time(e.endTime)}
       </b>
@@ -149,6 +152,10 @@ const names = [
   "Splash Wave",
   "Lowertown",
   "Starr Central",
+  "OPL St-Laurent",
+  "OPL Vanier",
+  "OPL Rideau",
+  "OPL Elmvale Acres",
 ];
 const flags = [
   "Morning · before noon",
@@ -195,7 +202,7 @@ export default function Outings({ back }: { back: () => void }) {
       )
       .finally(() => loading(""));
   }, [today]);
-  async function refresh() {
+  async function refresh(inputs?: { facility: string; schedule: string }) {
     say("");
     try {
       const token = localStorage.outingToken;
@@ -215,7 +222,7 @@ export default function Outings({ back }: { back: () => void }) {
             Authorization: "Bearer " + token,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ ref: "main" }),
+          body: JSON.stringify({ ref: "main", inputs }),
         },
       );
       if (!response.ok) {
@@ -334,14 +341,14 @@ export default function Outings({ back }: { back: () => void }) {
           <button aria-label="Settings" onClick={() => open()}>
             ⚙
           </button>
-          <button className="on" disabled={!!busy} onClick={refresh}>
+          <button className="on" disabled={!!busy} onClick={() => refresh()}>
             {busy ? <span role="status">{busy}</span> : "↻ Refresh"}
           </button>
         </div>
         <header>
           <small>OTTAWA, ON　 /　 {label(today)}</small>
           <h1>Little Outings</h1>
-          <div>Toddler swims & gymnastics drop-ins</div>
+          <div>Swims, skating, gymnastics & library programs</div>
           <svg viewBox="0 0 360 175" aria-hidden="true">
             <circle cx="190" cy="95" r="72" fill="#ffbf49" />
             <path
@@ -419,15 +426,17 @@ export default function Outings({ back }: { back: () => void }) {
             </select>
           </div>
           <div className="obar">
-            {["All", "Swimming", "Gymnastics"].map((x) => (
-              <button
-                key={x}
-                className={cat === x ? "on" : ""}
-                onClick={() => category(x)}
-              >
-                {x}
-              </button>
-            ))}
+            {["All", "Swimming", "Gymnastics", "Library", "Skating"].map(
+              (x) => (
+                <button
+                  key={x}
+                  className={cat === x ? "on" : ""}
+                  onClick={() => category(x)}
+                >
+                  {x}
+                </button>
+              ),
+            )}
             <details>
               <summary>Facilities ▾</summary>
               <div>
@@ -490,6 +499,7 @@ export default function Outings({ back }: { back: () => void }) {
                         className={e.category}
                         onClick={() => open(e)}
                       >
+                        <span className="activity-kind">{e.category}</span>
                         {e.isCancelled ? "Cancelled " : ""}
                         {time(e.startTime)} · {e.title}
                         <br />
@@ -523,6 +533,26 @@ export default function Outings({ back }: { back: () => void }) {
                 localStorage.outingRepo = data.get("repo");
                 localStorage.outingToken = data.get("token");
                 modal.current?.close();
+                if (
+                  (e.nativeEvent as SubmitEvent).submitter?.id ===
+                  "quick-import"
+                ) {
+                  const schedule = String(data.get("schedule") || "").trim();
+                  if (
+                    !schedule ||
+                    !localStorage.outingToken ||
+                    !localStorage.outingRepo
+                  ) {
+                    say(
+                      "Provide a schedule, repository and Actions token in settings.",
+                    );
+                    return;
+                  }
+                  void refresh({
+                    facility: String(data.get("facility")),
+                    schedule,
+                  });
+                }
               }}
             >
               <h2>Refresh settings</h2>Leave blank to reload Firestore only.
@@ -546,6 +576,37 @@ export default function Outings({ back }: { back: () => void }) {
                 />
               </label>
               <button className="on">Save settings</button>
+              <h3>Paste schedule / Quick Import</h3>
+              <p>
+                Send public City schedules only to GitHub Actions. Paste a dated
+                HTML table, tab-separated table with date heading, or one line
+                per session. Imports add or update matching times without
+                clearing other sessions.
+              </p>
+              <label>
+                City facility
+                <select name="facility">
+                  {facilities
+                    .filter((f) => f.category === "swim")
+                    .map((f) => (
+                      <option key={f.facilityId} value={f.facilityId}>
+                        {f.facilityName}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                Schedule
+                <textarea
+                  name="schedule"
+                  maxLength={40000}
+                  rows={5}
+                  placeholder={today + " Public Swim 10:00–11:30"}
+                />
+              </label>
+              <button id="quick-import" disabled={!!busy}>
+                Save and import
+              </button>
             </form>
           )}
         </dialog>
