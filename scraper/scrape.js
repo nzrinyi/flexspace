@@ -26,17 +26,24 @@ try {
       });
       if (!response?.ok()) throw Error("HTTP " + response?.status());
       await page.waitForTimeout(2500);
+      if (f.category === "gymnastics") {
+        const central=page.getByText(/^Central\s*[-–]\s*2766 Lancaster Rd/i).first()
+        if(await central.count()){
+          const info=await central.evaluate(el=>({tag:el.outerHTML.slice(0,300),href:el.closest("a")?.getAttribute("href")}))
+          if(!info.href || info.href.startsWith("#")){
+            await central.click({timeout:5000})
+            await page.waitForTimeout(2500)
+          }
+          const lines=(await page.locator("body").innerText()).split("\n").map(x=>x.trim()).filter(Boolean)
+          const i=lines.findIndex(x=>/2766 Lancaster/i.test(x))
+          console.log("::notice::Central "+JSON.stringify(info)+" "+lines.slice(i,i+26).join(" | ").slice(0,900))
+        }
+      }
       const events = parse(
         await page.content(),
         { ...f, sourceUrl: page.url() },
         today,
       );
-      if (!events.size && f.category === "gymnastics") {
-        const lines = (await page.locator("body").textContent()).split(/\n/).map(s=>s.trim()).filter(Boolean);
-        const idx = lines.findIndex(x=>/Lancaster/i.test(x));
-        const context=lines.slice(Math.max(0,idx-5),idx+36).join(" | ").slice(0,1100).replaceAll("%","%25");
-        console.log("::warning::Starr schedule context " + context);
-      }
       if (!events.size)
         throw Error("No valid sessions found. Saved schedule retained.");
       console.log(f.facilityName, events.size);
