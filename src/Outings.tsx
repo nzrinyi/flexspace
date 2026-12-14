@@ -261,6 +261,7 @@ export default function Outings({ back }: { back: () => void }) {
     [offset, page] = useState(0),
     [selected, select] = useState<Session>(),
     [place, setPlace] = useState("");
+  const places = useRef<HTMLDivElement>(null);
   const modal = useRef<HTMLDialogElement>(null);
   const today = dateKey(now),
     tomorrow = shift(today, 1);
@@ -577,6 +578,7 @@ export default function Outings({ back }: { back: () => void }) {
                 aria-pressed={cat === x}
                 onClick={() => {
                   category(x);
+                  places.current?.scrollTo(0, 0);
                   setPlace("");
                 }}
               >
@@ -586,6 +588,7 @@ export default function Outings({ back }: { back: () => void }) {
           </div>
         </div>
         <div
+          ref={places}
           className="outing-pills places"
           role="group"
           aria-label="Facilities"
