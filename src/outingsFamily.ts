@@ -1,21 +1,18 @@
 export const defaultNap = {
-  enabled: true,
+  enabled: false,
   start: "12:30",
   end: "14:30",
-  buffer: 20,
 };
 export type Nap = typeof defaultNap;
 export function readNap(): Nap {
   try {
-    const n = JSON.parse(localStorage.getItem("outings.nap") || "null");
+    const n = JSON.parse(localStorage.getItem("outings.nap.v2") || "null");
     const valid = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
     if (
       typeof n?.enabled === "boolean" &&
       valid(n.start) &&
       valid(n.end) &&
-      n.start < n.end &&
-      Number.isInteger(n.buffer) &&
-      n.buffer >= 0
+      n.start < n.end
     )
       return n;
   } catch {}
@@ -27,9 +24,14 @@ export function napFit(
   n: Nap,
 ) {
   if (!n.enabled) return "";
-  if (minutes(e.endTime) >= minutes(n.start) - n.buffer && e.startTime <= n.end)
+  if (
+    Math.abs(minutes(e.startTime) - minutes(n.start)) <= 60 &&
+    Math.abs(minutes(e.endTime) - minutes(n.end)) <= 60
+  )
     return "Overlaps nap";
-  return e.isCancelled ? "" : "Ideal window";
+  return !e.isCancelled && (e.endTime < n.start || e.startTime > n.end)
+    ? "Ideal window"
+    : "";
 }
 export async function shareOuting(title: string, text: string) {
   if (navigator.share) {

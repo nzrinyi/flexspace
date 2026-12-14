@@ -32,7 +32,6 @@
   border-color: transparent;
 }
 .obar,
-.health,
 .oa {
   display: flex;
   align-items: center;
@@ -69,30 +68,9 @@
   letter-spacing: -2px;
   margin: 8px 0;
 }
-.health {
-  margin: 18px 0;
-}
-.health a {
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-  background: #ecece7;
-  color: #556163;
-  padding: 6px 13px;
-  border-radius: 20px;
-}
-.health .ok {
-  background: #def3df;
-  color: #276340;
-}
-.health .warning,
 .out mark {
   background: #fff0bb;
   color: #814800;
-}
-.health .error {
-  background: #ffe1d9;
-  color: #9e322d;
 }
 .opanel,
 .out article,
@@ -109,17 +87,6 @@
 }
 .out details {
   position: relative;
-}
-.out details div {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  background: white;
-  padding: 16px;
-  width: min(315px, 77vw);
-  border-radius: 16px;
-  box-shadow: 0 10px 35px #1233;
-  z-index: 1;
 }
 .out label {
   display: block;
@@ -175,11 +142,6 @@
   border-radius: 8px;
   margin: 6px 4px 0 0;
   font-size: 13px;
-}
-.oa a {
-  color: inherit;
-  font-size: 13px;
-  font-weight: 600;
 }
 .ogrid {
   grid-template-columns: repeat(7, 1fr);
@@ -257,10 +219,6 @@
   .obar small {
     font-size: 11px;
   }
-  .health a {
-    font-size: 12px;
-    padding: 5px 9px;
-  }
   .out label {
     font-size: 13px;
   }
@@ -303,27 +261,6 @@
   padding: 10px;
   border: 1px solid #aac4bd;
   border-radius: 10px;
-}
-.out .forecast {
-  display: flex;
-  gap: 7px 18px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: 12px;
-  background: #edf6f1;
-  border-radius: 18px;
-  padding: 14px 18px;
-  font-size: 14px;
-  color: #215557;
-}
-.forecast a {
-  margin-left: auto;
-  font-size: 12px;
-  color: inherit;
-}
-.forecast div {
-  flex-basis: 100%;
-  font-size: 13px;
 }
 .out .nap {
   border: 1px solid #b8dad0;
@@ -395,9 +332,6 @@
   z-index: 50;
   font-size: 14px;
 }
-.out .health[hidden] {
-  display: none;
-}
 @media (max-width: 760px) {
   body:has(.out dialog[open]) {
     overflow: hidden;
@@ -409,9 +343,7 @@
     min-height: 100dvh;
   }
   .out button,
-  .out select,
-  .out .oa a,
-  .health a {
+  .out select {
     min-height: 44px;
     touch-action: manipulation;
   }
@@ -427,13 +359,6 @@
   }
   .ow > .obar:first-child button {
     padding: 5px 8px;
-  }
-  .out .sourceToggle {
-    flex: 1;
-    font-size: 12px;
-    background: none;
-    border: 0;
-    color: #466568;
   }
   .ow > .obar:first-child button[aria-label="Settings"] {
     font-size: 19px;
@@ -460,41 +385,6 @@
     font-size: clamp(27px, 8vw, 38px);
     letter-spacing: -1px;
     margin: 3px 0 0;
-  }
-  .out .forecast {
-    margin: 6px 0;
-    padding: 9px 12px;
-    gap: 3px 10px;
-    font-size: 13px;
-    border-radius: 14px;
-  }
-  .forecast a {
-    order: -1;
-    font-size: 11px;
-  }
-  .forecast strong,
-  .forecast span:first-of-type {
-    order: -2;
-  }
-  .forecast span:nth-of-type(2) {
-    flex-basis: 44%;
-  }
-  .forecast div {
-    font-size: 12px;
-    line-height: 1.35;
-    margin-top: 3px;
-  }
-  .out .health {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    margin: 8px 0;
-    gap: 5px;
-  }
-  .health a {
-    display: flex;
-    align-items: center;
-    padding: 6px 10px;
-    border-radius: 12px;
   }
   .ow > p {
     font-size: 13px;
@@ -524,15 +414,6 @@
     padding: 4px 1px;
     border: 0;
     border-radius: 13px;
-  }
-  .opanel .obar button:not(.on, .filters-open) {
-    background: none;
-  }
-  .filters-open {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
   }
   .quick-row {
     display: grid;
@@ -583,7 +464,6 @@
     padding-top: 8px;
     margin: 12px 0 0;
   }
-  .out .oa a,
   .out .oa button {
     display: flex;
     align-items: center;
@@ -605,45 +485,6 @@
   .date-nav button {
     font-size: 24px;
     padding: 0;
-  }
-  .date-picker {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    text-align: center;
-    align-items: center;
-    background: white;
-    border: 1px solid #e5e4da;
-    border-radius: 18px;
-    padding: 8px 2px;
-    margin-bottom: 12px;
-  }
-  .date-picker b {
-    font-size: 11px;
-    color: #59706e;
-    line-height: 24px;
-  }
-  .date-picker button {
-    position: relative;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: 13px;
-    font-size: 15px;
-  }
-  .date-picker button[aria-current="date"] {
-    border-color: #19766d;
-  }
-  .date-picker button[aria-pressed="true"] {
-    background: #145951;
-    color: white;
-  }
-  .date-picker i {
-    position: absolute;
-    bottom: 4px;
-    left: calc(50% - 2.5px);
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: currentColor;
   }
   .out .ogrid {
     gap: 9px;
@@ -677,36 +518,6 @@
     overscroll-behavior: contain;
     border-radius: 24px 24px 0 0;
     padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
-  }
-  .out .filter-sheet {
-    padding: 0 18px;
-  }
-  .sheet-head,
-  .sheet-foot {
-    position: sticky;
-    background: white;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 0;
-  }
-  .sheet-head {
-    top: 0;
-    border-bottom: 1px solid #e5e4da;
-  }
-  .sheet-foot {
-    bottom: 0;
-    border-top: 1px solid #e5e4da;
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
-  }
-  .sheet-foot button {
-    width: 100%;
-  }
-  .filter-sheet label {
-    display: flex;
-    align-items: center;
-    min-height: 46px;
-    font-size: 15px;
   }
   .out input[type="checkbox"] {
     width: 19px;
@@ -748,10 +559,6 @@
   .out {
     padding-inline: 8px;
   }
-  .out .forecast {
-    gap: 4px 8px;
-    font-size: 12px;
-  }
   .ow > .obar:first-child button {
     font-size: 12px;
     padding-inline: 5px;
@@ -763,11 +570,6 @@
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 760px) {
-  .oa a span {
-    display: none;
-  }
-}
 @media (max-width: 760px) and (max-height: 520px) {
   .out .opanel {
     position: static;
@@ -777,5 +579,315 @@
   .out .ogrid button,
   .out article {
     scroll-margin-top: 120px;
+  }
+}
+.out .oa {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.out .oa button {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 11px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  background: #ffffffdf;
+  border: 1px solid #18353d25;
+  border-radius: 14px;
+  font-size: 14px;
+  color: inherit;
+}
+.out .oa .calendar-action {
+  flex-basis: 100%;
+  background: #145951;
+  color: white;
+}
+.out .oa button:hover {
+  border-color: currentColor;
+}
+.out .opanel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.out .opanel .obar:first-child {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.out .quick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.out .date-nav {
+  justify-content: space-between;
+}
+.out .date-nav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.out .sources {
+  margin: 8px 0 12px;
+}
+.out .sources summary,
+.out .advanced summary,
+.out .weather-hour summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  padding: 8px 6px;
+}
+.out summary::-webkit-details-marker {
+  display: none;
+}
+.out summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 0 4px 4px auto;
+}
+.out details[open] > summary::after {
+  transform: rotate(225deg);
+  margin-bottom: 0;
+}
+.signals {
+  display: flex;
+  gap: 4px;
+}
+.sources i {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #a8b6b5;
+}
+.sources i.ok {
+  background: #238554;
+}
+.sources i.warning {
+  background: #e4a22e;
+}
+.sources i.error {
+  background: #cd4444;
+}
+.sources section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+  gap: 6px;
+}
+.sources section a {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px;
+  background: white;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.sources section span {
+  text-transform: capitalize;
+  font-size: 13px;
+}
+.sources section small {
+  grid-column: 2/-1;
+}
+.advanced {
+  margin-top: 16px;
+  border-top: 1px solid #d3dfda;
+}
+.out .advanced summary {
+  font-size: 16px;
+  min-height: 54px;
+}
+.out .weather-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 15px;
+  border-radius: 16px;
+  background: #eef6f3;
+  min-height: 48px;
+  text-align: left;
+}
+.weather-toggle b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.weather-toggle span {
+  font-weight: 400;
+}
+.out dialog.weather-dialog {
+  width: min(600px, 96vw);
+  max-width: none;
+  max-height: 90dvh;
+  padding: 0 20px 15px;
+  overscroll-behavior: contain;
+}
+.weather-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  position: sticky;
+  top: 0;
+  padding: 12px 0;
+  z-index: 2;
+}
+.out .weather-head h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.weather-now {
+  padding: 18px;
+  border-radius: 20px;
+  background: linear-gradient(140deg, #d5efe9, #e5f3fa);
+}
+.weather-now strong {
+  font: 700 42px Georgia;
+  margin-right: 6px;
+}
+.out .weather-dialog h3 {
+  font-size: 18px;
+  margin: 18px 0 8px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.metrics div {
+  background: #f4f7f5;
+  border-radius: 12px;
+  padding: 9px;
+}
+.weather-now .metrics div {
+  background: #ffffffa6;
+}
+.metrics dt {
+  font-size: 12px;
+  color: #4b6866;
+}
+.metrics dd {
+  margin: 0;
+  font-weight: 650;
+  font-size: 14px;
+}
+.weather-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.out .weather-days button {
+  padding: 9px 0;
+  display: grid;
+  gap: 4px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.weather-days b {
+  font-size: 16px;
+}
+.weather-days span {
+  font-weight: 400;
+}
+.weather-days [aria-pressed="true"] {
+  background: #145951;
+  color: white;
+}
+.out .weather-tip {
+  background: #fff4cf;
+  border-radius: 12px;
+  padding: 12px;
+  line-height: 1.4;
+  color: #67461c;
+}
+.out .weather-hour {
+  border-top: 1px solid #dfeae3;
+  padding: 4px 0;
+}
+.out .weather-hour summary {
+  display: grid;
+  grid-template-columns: 52px 1fr 36px 44px 12px;
+  gap: 4px;
+  font-size: 14px;
+}
+.weather-hour summary span:last-child {
+  color: #246a96;
+}
+.weather-hour .metrics {
+  margin: 4px 0 10px;
+}
+@media (max-width: 760px) {
+  .out .opanel {
+    display: block;
+  }
+  .out .opanel .obar:first-child {
+    grid-template-columns: 1fr 1fr;
+    padding: 3px;
+  }
+  .out .opanel .obar button:not(.on) {
+    background: transparent;
+  }
+  .out .quick-row {
+    display: grid;
+  }
+  .out .weather-toggle {
+    gap: 7px;
+    padding: 9px;
+    font-size: 13px;
+  }
+  .out .weather-toggle svg {
+    flex-shrink: 0;
+  }
+  .out dialog.weather-dialog {
+    width: 100%;
+    padding: 0 12px calc(16px + env(safe-area-inset-bottom));
+  }
+  .out .weather-head h2 {
+    font-size: 21px;
+    min-height: auto;
+  }
+  .weather-now {
+    padding: 12px;
+  }
+  .weather-days {
+    gap: 2px;
+  }
+  .out .weather-days button {
+    font-size: 12px;
+  }
+  .metrics {
+    gap: 5px;
+  }
+  .metrics div {
+    padding: 7px;
+  }
+  .metrics dd {
+    font-size: 13px;
+  }
+}
+@media (max-width: 400px) {
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .weather-toggle span {
+    display: none;
   }
 }

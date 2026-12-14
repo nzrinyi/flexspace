@@ -134,59 +134,29 @@ function Actions({ e }: { e: Session }) {
     location,
     details,
   });
-  const esc = (s: string) =>
-    s.replace(/([\\,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
-  const file = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Little Outings//Ottawa//EN",
-    "BEGIN:VEVENT",
-    "UID:" + e.id + "@flexspace-1.web.app",
-    "DTSTAMP:" + stamp(new Date().toISOString()),
-    "DTSTART:" + start,
-    "DTEND:" + end,
-    "SUMMARY:" + esc(e.title),
-    "LOCATION:" + esc(location),
-    "DESCRIPTION:" + esc(details),
-    "END:VEVENT",
-    "END:VCALENDAR",
-    "",
-  ].join("\r\n");
   return (
     <div className="oa">
+      <button
+        onClick={() =>
+          window.open(e.sourceUrl, "_blank", "noopener,noreferrer")
+        }
+      >
+        Verify ↗
+      </button>
       <Share e={e} />
-      <a href={e.sourceUrl} target="_blank" rel="noreferrer">
-        Verify source{" "}
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 16 16"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-        >
-          <path d="M4 12 12 4M5 4h7v7" />
-        </svg>
-      </a>
       {!e.isCancelled && (
-        <>
-          <a
-            href={"https://calendar.google.com/calendar/render?" + google}
-            target="_blank"
-            rel="noreferrer"
-          >
-            + <span>Add to </span>Google Calendar
-          </a>
-          <a
-            download={e.id + ".ics"}
-            href={
-              "data:text/calendar;charset=utf-8," + encodeURIComponent(file)
-            }
-          >
-            ↓ .ics
-          </a>
-        </>
+        <button
+          className="calendar-action"
+          onClick={() =>
+            window.open(
+              "https://calendar.google.com/calendar/render?" + google,
+              "_blank",
+              "noopener,noreferrer",
+            )
+          }
+        >
+          + Add to Google Calendar
+        </button>
       )}
     </div>
   );
@@ -215,7 +185,7 @@ function Card({
         {time(e.startTime)} – {time(e.endTime)}
       </b>
       <h3>{e.title}</h3>
-      {e.facilityName} · ~{e.driveMinutes} min drive · {e.distanceKm} km
+      {e.facilityName} · ~{e.driveMinutes} min drive
       <div>
         {[
           e.isCancelled && "Cancelled",
@@ -256,20 +226,11 @@ const names = [
   "OPL Rideau",
   "OPL Elmvale Acres",
 ];
-const flags = [
-  "Morning · before noon",
-  "Afternoon · after 2:30 pm",
-  "Play Free only",
-  "Hide cancelled",
-];
 export default function Outings({ back }: { back: () => void }) {
   useOutingsInstall();
   const [phone, setPhone] = useState(
     () => matchMedia("(max-width: 760px)").matches,
   );
-  const [sources, showSources] = useState(false);
-  const [picked, pick] = useState("");
-  const sheet = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const media = matchMedia("(max-width: 760px)");
     const update = () => setPhone(media.matches);
@@ -286,7 +247,6 @@ export default function Outings({ back }: { back: () => void }) {
     [cat, category] = useState("All"),
     [mode, view] = useState("Today"),
     [offset, page] = useState(0),
-    [filters, toggle] = useState<string[]>([]),
     [selected, select] = useState<Session>(),
     [sort, order] = useState("Time");
   const modal = useRef<HTMLDialogElement>(null);
@@ -399,65 +359,22 @@ export default function Outings({ back }: { back: () => void }) {
       loading("");
     }
   }
-  const has = (x: string) => filters.includes(x);
-  const check = (x: string, checked: boolean) => (
-    <label key={x}>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={() =>
-          toggle(has(x) ? filters.filter((v) => v !== x) : [...filters, x])
-        }
-      />
-      {x}
-    </label>
-  );
-  const [am, pm, free, hide] = flags.map(has);
   const list = events
     .filter(
       (e) =>
         Date.parse(e.endIso) > now &&
-        !has(e.facilityName) &&
-        (!has("Hide nap conflicts") || napFit(e, nap) !== "Overlaps nap") &&
         (cat === "All" ||
           e.category === cat.toLowerCase() ||
-          (cat === "Swimming" && e.category === "swim")) &&
-        ((!am && !pm) ||
-          (am && e.startTime < "12:00") ||
-          (pm && e.startTime > "14:30")) &&
-        (!free || e.isPlayFree) &&
-        (!hide || !e.isCancelled),
+          (cat === "Swimming" && e.category === "swim")),
     )
     .sort(
       (a, b) =>
-        (sort === "Distance"
-          ? a.distanceKm - b.distanceKm
-          : sort === "Drive time"
-            ? a.driveMinutes - b.driveMinutes
-            : 0) ||
+        (sort === "Drive time" ? a.driveMinutes - b.driveMinutes : 0) ||
         a.startIso.localeCompare(b.startIso) ||
         a.driveMinutes - b.driveMinutes,
     );
-  const month = mode === "Month";
-  const anchor = new Date(
-    Date.UTC(
-      day(today).getUTCFullYear(),
-      day(today).getUTCMonth() + offset,
-      1,
-      12,
-    ),
-  );
-  const first = month
-    ? anchor.toISOString().slice(0, 10)
-    : shift(today, 7 * offset);
+  const first = shift(today, 7 * offset);
   const start = shift(first, -((day(first).getUTCDay() + 6) % 7));
-  const inMonth = (date: string) => date.slice(0, 7) === first.slice(0, 7);
-  const focusDate = inMonth(picked)
-    ? picked
-    : (list
-        .map((e) => e.date)
-        .filter(inMonth)
-        .sort()[0] ?? (offset === 0 ? today : first));
   const categories = ["All", "Swimming", "Gymnastics", "Library", "Skating"];
   const sortControl = (
     <select
@@ -465,14 +382,11 @@ export default function Outings({ back }: { back: () => void }) {
       value={sort}
       onChange={(e) => order(e.target.value)}
     >
-      {["Time", "Drive time", "Distance"].map((x) => (
+      {["Time", "Drive time"].map((x) => (
         <option key={x}>{x}</option>
       ))}
     </select>
   );
-  const activeFilters = filters.filter(
-    (x) => nap.enabled || x !== "Hide nap conflicts",
-  ).length;
   const groups: [string, Session[]][] = [
     [
       "Happening now",
@@ -492,7 +406,14 @@ export default function Outings({ back }: { back: () => void }) {
     .filter(Boolean)
     .sort()
     .pop();
-  function open(e?: Session) {
+  function open(e?: Session, advanced = false) {
+    requestAnimationFrame(() => {
+      const menu = modal.current?.querySelector("details");
+      if (menu) {
+        menu.open = advanced;
+        if (advanced) menu.scrollIntoView();
+      }
+    });
     select(e);
     modal.current?.querySelector("form")?.reset();
     modal.current
@@ -506,19 +427,7 @@ export default function Outings({ back }: { back: () => void }) {
       <div className="ow">
         <div className="obar">
           <button onClick={back}>‹ Flex Space</button>
-          {phone ? (
-            <button
-              className="sourceToggle"
-              aria-expanded={sources}
-              onClick={() => showSources(!sources)}
-              aria-label="Facility status"
-            >
-              {ago(latest || "", now).replace("Last synced", "Synced")}{" "}
-              {sources ? "▴" : "▾"}
-            </button>
-          ) : (
-            <small>{ago(latest || "", now)}</small>
-          )}
+          <small>{ago(latest || "", now)}</small>
           <button aria-label="Settings" onClick={() => open()}>
             ⚙
           </button>
@@ -529,7 +438,7 @@ export default function Outings({ back }: { back: () => void }) {
         <header>
           <small>OTTAWA, ON　 /　 {label(today)}</small>
           <h1>Little Outings</h1>
-          <div>Swims, skating, gymnastics & library programs</div>
+
           <svg viewBox="0 0 360 175" aria-hidden="true">
             <circle cx="190" cy="95" r="72" fill="#ffbf49" />
             <path
@@ -561,7 +470,7 @@ export default function Outings({ back }: { back: () => void }) {
             />
           </svg>
         </header>
-        {!month && <OutingWeather today={today} />}
+        <OutingWeather today={today} />
         {saved && (
           <p role="status">
             {events.length
@@ -569,27 +478,53 @@ export default function Outings({ back }: { back: () => void }) {
               : "No saved sessions available. Connect to load schedules."}
           </p>
         )}
-        <div className="health" hidden={phone && !sources}>
-          {facilities.map((f, i) => {
-            const h = health[f.facilityId];
-            return (
-              <a
-                key={f.facilityId}
-                href={f.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className={h?.status}
-                title={h?.errorMessage || h?.status || "Awaiting sync"}
-              >
-                ●　{names[i]} ↗
-              </a>
-            );
-          })}
-        </div>
+        <details className="sources">
+          <summary>
+            Sources{" "}
+            <span className="signals">
+              {facilities.map((f, i) => {
+                const h = health[f.facilityId];
+                return (
+                  <i
+                    key={f.facilityId}
+                    className={h?.status}
+                    title={names[i] + " · " + (h?.status || "pending")}
+                    aria-label={names[i] + " " + (h?.status || "pending")}
+                  />
+                );
+              })}
+            </span>
+            <span>
+              {
+                facilities.filter((f) => health[f.facilityId]?.status === "ok")
+                  .length
+              }
+              /{facilities.length} OK
+            </span>
+          </summary>
+          <section>
+            {facilities.map((f, i) => {
+              const h = health[f.facilityId];
+              return (
+                <a
+                  key={f.facilityId}
+                  href={f.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <i className={h?.status} />
+                  <b>{names[i]} ↗</b>
+                  <span>{h?.status || "Pending"}</span>
+                  {h?.errorMessage && <small>{h.errorMessage}</small>}
+                </a>
+              );
+            })}
+          </section>
+        </details>
         {msg && <p role="status">{msg}</p>}
         {Object.values(health).some((x) => x.status === "error") && (
           <p>
-            Red facilities failed to sync. Saved times may be outdated.{" "}
+            Some sources failed to sync. Saved times may be outdated.{" "}
             {facilities.some(
               (f) =>
                 f.category === "swim" &&
@@ -597,14 +532,16 @@ export default function Outings({ back }: { back: () => void }) {
             ) && (
               <>
                 City schedule unavailable.{" "}
-                <button onClick={() => open()}>Paste schedule</button>
+                <button onClick={() => open(undefined, true)}>
+                  Paste schedule
+                </button>
               </>
             )}
           </p>
         )}
         <div className="opanel">
           <div className="obar">
-            {["Today", "Week", "Month"].map((x) => (
+            {["Today", "Week"].map((x) => (
               <button
                 key={x}
                 aria-pressed={mode === x}
@@ -616,7 +553,7 @@ export default function Outings({ back }: { back: () => void }) {
                       panel?.scrollIntoView({ block: "start" }),
                     );
                   }
-                  pick("");
+
                   view(x);
                   page(0);
                 }}
@@ -624,104 +561,22 @@ export default function Outings({ back }: { back: () => void }) {
                 {x}
               </button>
             ))}
-            {phone ? (
-              <button
-                className="filters-open"
-                onClick={() => {
-                  sheet.current?.showModal();
-                  if (sheet.current) sheet.current.scrollTop = 0;
-                }}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  aria-hidden="true"
-                >
-                  <path d="M1 6h5m4 0h9M1 14h9m4 0h5" />
-                  <circle cx="8" cy="6" r="2" />
-                  <circle cx="12" cy="14" r="2" />
-                </svg>
-                Filters{activeFilters ? " · " + activeFilters : ""}
-              </button>
-            ) : (
-              sortControl
-            )}
           </div>
-          {phone ? (
-            <>
-              <div className="quick-row">
-                <select
-                  aria-label="Activity"
-                  value={cat}
-                  onChange={(e) => category(e.target.value)}
-                >
-                  {categories.map((x) => (
-                    <option key={x} value={x}>
-                      {x === "All" ? "All activities" : x}
-                    </option>
-                  ))}
-                </select>{" "}
-                {sortControl}
-              </div>
-              <dialog ref={sheet} aria-label="Filters" className="filter-sheet">
-                <div className="sheet-head">
-                  <h2>Filters</h2>
-                  <button onClick={() => toggle([])}>Reset</button>
-                </div>
-                {flags.map((x) => check(x, has(x)))}
-                {nap.enabled &&
-                  check("Hide nap conflicts", has("Hide nap conflicts"))}
-                <h3>Facilities</h3>
-                {facilities.map((f) =>
-                  check(f.facilityName, !has(f.facilityName)),
-                )}
-                <div className="sheet-foot">
-                  <button className="on" onClick={() => sheet.current?.close()}>
-                    Done
-                  </button>
-                </div>
-              </dialog>
-            </>
-          ) : (
-            <>
-              {" "}
-              <div className="obar">
-                {categories.map((x) => (
-                  <button
-                    key={x}
-                    className={cat === x ? "on" : ""}
-                    onClick={() => category(x)}
-                  >
-                    {x}
-                  </button>
-                ))}
-                <details>
-                  <summary>Facilities ▾</summary>
-                  <div>
-                    {facilities.map((f) =>
-                      check(f.facilityName, !has(f.facilityName)),
-                    )}
-                  </div>
-                </details>
-              </div>
-              <div className="obar">
-                {flags.map((x) => check(x, has(x)))}
-                {nap.enabled &&
-                  check("Hide nap conflicts", has("Hide nap conflicts"))}
-              </div>
-            </>
-          )}
+          <div className="quick-row">
+            <select
+              aria-label="Activity"
+              value={cat}
+              onChange={(e) => category(e.target.value)}
+            >
+              {categories.map((x) => (
+                <option key={x} value={x}>
+                  {x === "All" ? "All activities" : x}
+                </option>
+              ))}
+            </select>
+            {sortControl}
+          </div>
         </div>
-        {phone && mode === "Week" && shift(start, 6) < today && (
-          <p>
-            Only upcoming outings are shown.{" "}
-            <button onClick={() => page(0)}>This week</button>
-          </p>
-        )}
         {mode === "Today" ? (
           groups.map(([title, items], i) =>
             i === 0 && !items.length ? null : (
@@ -749,64 +604,29 @@ export default function Outings({ back }: { back: () => void }) {
           <>
             <div className="obar date-nav">
               <button
-                aria-label="Previous period"
+                aria-label="Previous week"
+                disabled={offset === 0}
                 onClick={() => {
-                  pick("");
                   page(offset - 1);
                 }}
               >
                 ‹
               </button>
-              <strong>
-                {month
-                  ? anchor.toLocaleDateString("en-CA", {
-                      month: "long",
-                      year: "numeric",
-                      timeZone: zone,
-                    })
-                  : label(start) + " – " + label(shift(start, 6))}
-              </strong>
+              <strong>{label(start) + " – " + label(shift(start, 6))}</strong>
               <button
-                aria-label="Next period"
+                aria-label="Next week"
                 onClick={() => {
-                  pick("");
                   page(offset + 1);
                 }}
               >
                 ›
               </button>
             </div>
-            {phone && month && (
-              <div className="date-picker">
-                {["M", "T", "W", "T", "F", "S", "S"].map((x, i) => (
-                  <b key={i}>{x}</b>
-                ))}
-                {Array.from({ length: 42 }, (_, i) => {
-                  const date = shift(start, i),
-                    count = list.filter((e) => e.date === date).length;
-                  if (!inMonth(date))
-                    return date < first ? <span key={date} /> : null;
-                  return (
-                    <button
-                      key={date}
-                      aria-label={label(date) + ", " + count + " outings"}
-                      aria-pressed={focusDate === date}
-                      aria-current={date === today ? "date" : undefined}
-                      onClick={() => pick(date)}
-                    >
-                      {Number(date.slice(-2))}
-                      {count > 0 && <i />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
             <div className="ogrid">
-              {Array.from({ length: month ? 42 : 7 }, (_, i) => {
+              {Array.from({ length: 7 }, (_, i) => {
                 const date = shift(start, i),
                   items = list.filter((e) => e.date === date);
-                if (phone && (month ? date !== focusDate : date < today))
-                  return null;
+                if (phone && date < today) return null;
                 return (
                   <div key={date} className={date === today ? "current" : ""}>
                     <b>{label(date)}</b>
@@ -818,13 +638,11 @@ export default function Outings({ back }: { back: () => void }) {
                         key={e.id}
                         className={
                           e.category +
-                          (!month && napFit(e, nap) === "Overlaps nap"
-                            ? " dimmed"
-                            : "")
+                          (napFit(e, nap) === "Overlaps nap" ? " dimmed" : "")
                         }
                         onClick={() => open(e)}
                       >
-                        {!month && <Fit value={napFit(e, nap)} />}
+                        <Fit value={napFit(e, nap)} />
                         <span className="activity-kind">{e.category}</span>
                         {e.isCancelled ? "Cancelled " : ""}
                         {time(e.startTime)}
@@ -841,10 +659,7 @@ export default function Outings({ back }: { back: () => void }) {
         )}
         <p>Drive estimates from 103 Prince Albert St · Ottawa local time</p>
         <p>
-          Recreation schedules © City of Ottawa ·{" "}
-          <a href="https://github.com/ottrec/scraper">
-            OttRec data © Patrick Gaskin
-          </a>
+          Recreation schedules © City of Ottawa · OttRec data © Patrick Gaskin
         </p>
         <dialog
           ref={modal}
@@ -871,7 +686,6 @@ export default function Outings({ back }: { back: () => void }) {
                   enabled: data.has("napEnabled"),
                   start: String(data.get("napStart")),
                   end: String(data.get("napEnd")),
-                  buffer: Number(data.get("napBuffer")),
                 };
                 if (next.start >= next.end) {
                   const el =
@@ -883,7 +697,7 @@ export default function Outings({ back }: { back: () => void }) {
                   return;
                 }
                 setNap(next);
-                localStorage.setItem("outings.nap", JSON.stringify(next));
+                localStorage.setItem("outings.nap.v2", JSON.stringify(next));
                 localStorage.outingRepo = data.get("repo");
                 localStorage.outingToken = data.get("token");
                 modal.current?.close();
@@ -947,71 +761,67 @@ export default function Outings({ back }: { back: () => void }) {
                     />
                   </label>
                 </div>
-                <label>
-                  Drive + Prep Buffer (minutes)
-                  <input
-                    type="number"
-                    name="napBuffer"
-                    min="0"
-                    max="1440"
-                    required
-                    defaultValue={nap.buffer}
-                  />
-                </label>
+                <p>
+                  Dim outings only when both the start and end are within one
+                  hour of the corresponding nap times.
+                </p>
                 <button className="on">Save settings</button>
               </fieldset>
-              <h3>Refresh settings</h3>Leave blank to reload Firestore only.
-              GitHub credentials stay in this browser’s local storage,
-              accessible to scripts on this site. Use a trusted device.
-              <label>
-                GitHub repository
-                <input
-                  name="repo"
-                  placeholder="owner/repo"
-                  pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+"
-                  defaultValue={localStorage.outingRepo}
-                />
-              </label>
-              <label>
-                Actions write token
-                <input
-                  name="token"
-                  type="password"
-                  defaultValue={localStorage.outingToken}
-                />
-              </label>
-              <button className="on">Save refresh settings</button>
-              <h3>Paste schedule / Quick Import</h3>
-              <p>
-                Send public City schedules only to GitHub Actions. Paste a dated
-                HTML table, tab-separated table with date heading, or one line
-                per session. Imports add or update matching times without
-                clearing other sessions.
-              </p>
-              <label>
-                City facility
-                <select name="facility">
-                  {facilities
-                    .filter((f) => f.category === "swim")
-                    .map((f) => (
-                      <option key={f.facilityId} value={f.facilityId}>
-                        {f.facilityName}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label>
-                Schedule
-                <textarea
-                  name="schedule"
-                  maxLength={40000}
-                  rows={5}
-                  placeholder={today + " Public Swim 10:00–11:30"}
-                />
-              </label>
-              <button id="quick-import" disabled={!!busy}>
-                Save and import
-              </button>
+              <details className="advanced">
+                <summary>Advanced · Refresh &amp; Quick Import</summary>
+                <h3>Refresh settings</h3>Leave blank to reload Firestore only.
+                GitHub credentials stay in this browser’s local storage,
+                accessible to scripts on this site. Use a trusted device.
+                <label>
+                  GitHub repository
+                  <input
+                    name="repo"
+                    placeholder="owner/repo"
+                    pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+"
+                    defaultValue={localStorage.outingRepo}
+                  />
+                </label>
+                <label>
+                  Actions write token
+                  <input
+                    name="token"
+                    type="password"
+                    defaultValue={localStorage.outingToken}
+                  />
+                </label>
+                <button className="on">Save refresh settings</button>
+                <h3>Paste schedule / Quick Import</h3>
+                <p>
+                  Send public City schedules only to GitHub Actions. Paste a
+                  dated HTML table, tab-separated table with date heading, or
+                  one line per session. Imports add or update matching times
+                  without clearing other sessions.
+                </p>
+                <label>
+                  City facility
+                  <select name="facility">
+                    {facilities
+                      .filter((f) => f.category === "swim")
+                      .map((f) => (
+                        <option key={f.facilityId} value={f.facilityId}>
+                          {f.facilityName}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label>
+                  Schedule
+                  <textarea
+                    name="schedule"
+                    maxLength={40000}
+                    rows={5}
+                    placeholder={today + " Public Swim 10:00–11:30"}
+                  />
+                </label>
+                <button id="quick-import" disabled={!!busy}>
+                  Save and import
+                </button>
+              </details>
             </form>
           )}
         </dialog>

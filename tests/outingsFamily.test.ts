@@ -1,21 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultNap, napFit, shareOuting } from "../src/outingsFamily";
-test("Nap buffer includes both edges and never recommends a cancellation", () => {
-  const fit = (startTime: string, endTime: string, isCancelled = false) =>
-    napFit({ startTime, endTime, isCancelled }, defaultNap);
-  assert.equal(fit("10:00", "12:09"), "Ideal window");
-  assert.equal(fit("10:00", "12:10"), "Overlaps nap");
-  assert.equal(fit("14:30", "15:00"), "Overlaps nap");
-  assert.equal(fit("14:31", "15:00"), "Ideal window");
-  assert.equal(fit("14:31", "15:00", true), "");
-  assert.equal(
-    napFit(
-      { startTime: "13:00", endTime: "14:00", isCancelled: false },
-      { ...defaultNap, enabled: false },
-    ),
-    "",
-  );
+test("Nap dimming is opt-in and requires both times within one hour", () => {
+  const fit = (
+    startTime: string,
+    endTime: string,
+    enabled = true,
+    isCancelled = false,
+  ) => napFit({ startTime, endTime, isCancelled }, { ...defaultNap, enabled });
+  assert.equal(defaultNap.enabled, false);
+  assert.equal(fit("12:30", "14:30", false), "");
+  assert.equal(fit("11:30", "15:30"), "Overlaps nap");
+  assert.equal(fit("13:30", "13:45"), "Overlaps nap");
+  assert.equal(fit("11:29", "14:30"), "");
+  assert.equal(fit("12:30", "15:31"), "");
+  assert.equal(fit("10:00", "12:00"), "Ideal window");
+  assert.equal(fit("15:00", "16:00", true, true), "");
 });
 test("Native sharing, dismissal and clipboard fallback", async () => {
   const copied: string[] = [];
