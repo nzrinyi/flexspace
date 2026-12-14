@@ -49,6 +49,7 @@ import { ComparisonTable as EnhancedComparisonTable } from "./components/Compari
 import { PaymentCalculator as EnhancedPaymentCalculator } from "./components/PaymentCalculator";
 import { TestDriveDiary as EnhancedTestDriveDiary } from "./components/TestDriveDiary";
 import { lazy, Suspense } from "react";
+const Outings = lazy(() => import("./Outings"));
 const FlowBudget = lazy(() => import("./budget/FlowBudget"));
 import {
   DealTracker,
@@ -154,7 +155,7 @@ type AppSection =
   | "deals"
   | "diary"
   | "decision";
-type WorkspaceApp = "CarMatch" | "FlowBudget" | "AppSelection";
+type WorkspaceApp = "CarMatch" | "FlowBudget" | "Outings" | "AppSelection";
 
 const sectionLabels: Record<AppSection, string> = {
   dashboard: "Home",
@@ -242,14 +243,20 @@ function App() {
   );
   const requestedBudget =
     new URLSearchParams(window.location.search).get("app") === "budget";
-  const activeWorkspaceApp: WorkspaceApp = requestedBudget
-    ? "FlowBudget"
-    : ["CarMatch", "FlowBudget", "AppSelection"].includes(workspaceApp)
-      ? workspaceApp
-      : "AppSelection";
+  const activeWorkspaceApp: WorkspaceApp =
+    new URLSearchParams(location.search).get("app") === "outings"
+      ? "Outings"
+      : requestedBudget
+        ? "FlowBudget"
+        : ["CarMatch", "FlowBudget", "Outings", "AppSelection"].includes(
+              workspaceApp,
+            )
+          ? workspaceApp
+          : "AppSelection";
   function setActiveWorkspaceApp(app: WorkspaceApp) {
     const url = new URL(window.location.href);
     if (app === "FlowBudget") url.searchParams.set("app", "budget");
+    else if (app === "Outings") url.searchParams.set("app", "outings");
     else url.searchParams.delete("app");
     window.history.replaceState({}, "", url.pathname + url.search);
     saveWorkspaceApp(app);
@@ -272,6 +279,12 @@ function App() {
       });
   }, [authLoading, user, authAttempt, activeWorkspaceApp]);
 
+  if (activeWorkspaceApp === "Outings")
+    return (
+      <Suspense fallback="Opening Little Outings…">
+        <Outings back={() => setActiveWorkspaceApp("AppSelection")} />
+      </Suspense>
+    );
   if (activeWorkspaceApp === "FlowBudget")
     return (
       <Suspense
@@ -359,6 +372,11 @@ function AppSelectionPage({
               Plan bills, track spending, and see your future cash flow.
             </span>
             <small>Open FlowBudget</small>
+          </button>
+          <button type="button" onClick={() => onSelectApp("Outings")}>
+            <strong>Little Outings</strong>
+            <span>Find toddler swims and gymnastics drop-ins in Ottawa.</span>
+            <small>Open Little Outings</small>
           </button>
         </div>
       </section>

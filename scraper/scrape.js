@@ -1,0 +1,82 @@
+import { chromium } from "playwright";
+import { initializeApp, cert } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
+import { DateTime } from "luxon";
+import { facilities } from "../src/facilities.ts";
+import { parse } from "./parsers/index.js";
+const dry = process.argv.includes("--dry-run");
+const db = dry
+  ? null
+  : getFirestore(
+      initializeApp({
+        credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)),
+      }),
+    );
+const today = DateTime.now().setZone("America/Toronto").startOf("day");
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+try {
+  for (const f of facilities) {
+    const status = db?.collection("sync_status").doc(f.facilityId);
+    const lastAttempt = new Date().toISOString();
+    const page = await browser.newPage();
+    try {
+      const response = await page.goto(f.sourceUrl, {
+        waitUntil: "domcontentloaded",
+        timeout: 45000,
+      });
+      if (!response?.ok()) throw Error("HTTP " + response?.status());
+      await page.waitForTimeout(2500);
+      const events = parse(
+        await page.content(),
+        { ...f, sourceUrl: page.url() },
+        today,
+      );
+      if (!events.size)
+        throw Error("No valid sessions found. Saved schedule retained.");
+      console.log(f.facilityName, events.size);
+      if (dry) {
+        console.log([...events.values()]);
+        continue;
+      }
+      const collection = db.collection("events"),
+        batch = db.batch();
+      const old = await collection
+        .where("facilityId", "==", f.facilityId)
+        .get();
+      for (const doc of old.docs)
+        if (doc.data().date >= today.toISODate() && !events.has(doc.id))
+          batch.delete(doc.ref);
+      const now = new Date().toISOString();
+      for (const [id, e] of events)
+        batch.set(collection.doc(id), { ...e, lastScrapedAt: now });
+      batch.set(status, {
+        lastAttempt,
+        lastSuccess: now,
+        eventCount: events.size,
+        status: [...events.values()].some((e) => e.holidayWarning)
+          ? "warning"
+          : "ok",
+        errorMessage: null,
+      });
+      await batch.commit();
+    } catch (e) {
+      console.error(f.facilityId, e.message);
+      process.exitCode = 1;
+      if (status) {
+        const previous = (await status.get()).data();
+        await status.set({
+          lastAttempt,
+          lastSuccess: previous?.lastSuccess ?? null,
+          eventCount: 0,
+          status: "error",
+          errorMessage:
+            "Schedule unavailable. Check the source and workflow logs.",
+        });
+      }
+    } finally {
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+}

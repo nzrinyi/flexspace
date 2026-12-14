@@ -1,0 +1,555 @@
+import { useState, useEffect, useRef } from "react";
+import {
+  collection,
+  getDocsFromServer,
+  query,
+  where,
+} from "firebase/firestore";
+import { db } from "./firebase";
+import { facilities } from "./facilities";
+import "./outings.css";
+type Session = (typeof facilities)[number] & {
+  id: string;
+  title: string;
+  startIso: string;
+  endIso: string;
+  startTime: string;
+  endTime: string;
+  date: string;
+  isCancelled: boolean;
+  isPlayFree: boolean;
+  holidayWarning: string | null;
+  holidayScheduleVerified: boolean;
+  notes: string;
+  lastScrapedAt: string;
+};
+type Health = {
+  lastSuccess: string;
+  lastAttempt: string;
+  status: string;
+  errorMessage: string;
+};
+const zone = "America/Toronto";
+const dateKey = (n: number) =>
+  new Date(n).toLocaleDateString("sv-SE", { timeZone: zone });
+const day = (s: string) => new Date(s + "T12:00Z");
+const shift = (s: string, n: number) =>
+  new Date(+day(s) + 86400000 * n).toISOString().slice(0, 10);
+const label = (s: string) =>
+  day(s).toLocaleDateString("en-CA", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: zone,
+  });
+const time = (s: string) =>
+  (+s.slice(0, 2) % 12 || 12) +
+  s.slice(2) +
+  (+s.slice(0, 2) < 12 ? " am" : " pm");
+const stamp = (s: string) =>
+  new Date(s).toISOString().replace(/[-:]/g, "").replace(".000", "");
+function Actions({ e }: { e: Session }) {
+  const start = stamp(e.startIso),
+    end = stamp(e.endIso),
+    location = e.facilityName + ", " + e.address,
+    details = [e.notes, e.holidayWarning, e.sourceUrl]
+      .filter(Boolean)
+      .join("\n");
+  const google = new URLSearchParams({
+    action: "TEMPLATE",
+    text: e.title,
+    dates: start + "/" + end,
+    location,
+    details,
+  });
+  const esc = (s: string) =>
+    s.replace(/([\\,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
+  const file = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Little Outings//Ottawa//EN",
+    "BEGIN:VEVENT",
+    "UID:" + e.id + "@flexspace-1.web.app",
+    "DTSTAMP:" + stamp(new Date().toISOString()),
+    "DTSTART:" + start,
+    "DTEND:" + end,
+    "SUMMARY:" + esc(e.title),
+    "LOCATION:" + esc(location),
+    "DESCRIPTION:" + esc(details),
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ].join("\r\n");
+  return (
+    <div className="oa">
+      <a href={e.sourceUrl} target="_blank" rel="noreferrer">
+        Verify source ↗
+      </a>
+      {!e.isCancelled && (
+        <>
+          <a
+            href={"https://calendar.google.com/calendar/render?" + google}
+            target="_blank"
+            rel="noreferrer"
+          >
+            + Add to Google Calendar
+          </a>
+          <a
+            download={e.id + ".ics"}
+            href={
+              "data:text/calendar;charset=utf-8," + encodeURIComponent(file)
+            }
+          >
+            ↓ .ics
+          </a>
+        </>
+      )}
+    </div>
+  );
+}
+function Card({ e }: { e: Session }) {
+  return (
+    <article className={e.category}>
+      <b>
+        {time(e.startTime)} – {time(e.endTime)}
+      </b>
+      <h3>{e.title}</h3>
+      {e.facilityName} · ~{e.driveMinutes} min drive · {e.distanceKm} km
+      <div>
+        {[
+          e.isCancelled && "Cancelled",
+          e.isPlayFree && "Play Free",
+          /warm pool/i.test(e.title) && "Warm pool",
+          e.holidayWarning,
+          e.holidayScheduleVerified && "Holiday schedule verified",
+        ].map((x) => x && <mark key={x}>{x}</mark>)}
+      </div>
+      {e.notes && <p>{e.notes}</p>}
+      <Actions e={e} />
+    </article>
+  );
+}
+function ago(s: string, now: number) {
+  if (!s) return "No sync yet";
+  const m = Math.floor((now - Date.parse(s)) / 60000);
+  return (
+    "Last synced " +
+    (m < 1
+      ? "just now"
+      : m < 60
+        ? m + "m ago"
+        : m < 1440
+          ? Math.floor(m / 60) + "h ago"
+          : Math.floor(m / 1440) + "d ago")
+  );
+}
+const names = [
+  "St-Laurent",
+  "Canterbury",
+  "Splash Wave",
+  "Lowertown",
+  "Starr Central",
+];
+const flags = [
+  "Morning · before noon",
+  "Afternoon · after 2:30 pm",
+  "Play Free only",
+  "Hide cancelled",
+];
+export default function Outings({ back }: { back: () => void }) {
+  const [now, tick] = useState(Date.now),
+    [events, set] = useState<Session[]>([]),
+    [health, status] = useState<Record<string, Health>>({}),
+    [busy, loading] = useState("Loading schedules…"),
+    [msg, say] = useState(""),
+    [cat, category] = useState("All"),
+    [mode, view] = useState("Today"),
+    [offset, page] = useState(0),
+    [filters, toggle] = useState<string[]>([]),
+    [selected, select] = useState<Session>(),
+    [sort, order] = useState("Time");
+  const modal = useRef<HTMLDialogElement>(null);
+  const today = dateKey(now),
+    tomorrow = shift(today, 1);
+  useEffect(() => {
+    const id = setInterval(() => tick(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  async function fetchData() {
+    const [a, b] = await Promise.all([
+      getDocsFromServer(
+        query(collection(db, "events"), where("date", ">=", today)),
+      ),
+      getDocsFromServer(collection(db, "sync_status")),
+    ]);
+    const results = a.docs.map((x) => ({ ...x.data(), id: x.id }) as Session);
+    set(results);
+    const h = Object.fromEntries(b.docs.map((x) => [x.id, x.data() as Health]));
+    status(h);
+    return { results, h };
+  }
+  useEffect(() => {
+    fetchData()
+      .catch(() =>
+        say("Couldn’t load schedules. Check the facility links below."),
+      )
+      .finally(() => loading(""));
+  }, [today]);
+  async function refresh() {
+    say("");
+    try {
+      const token = localStorage.outingToken;
+      if (!token) {
+        loading("Refreshing…");
+        await fetchData();
+        return;
+      }
+      loading("Scraping in progress…");
+      const response = await fetch(
+        "https://api.github.com/repos/" +
+          localStorage.outingRepo +
+          "/actions/workflows/scrape.yml/dispatches",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ ref: "main" }),
+        },
+      );
+      if (!response.ok) {
+        say(
+          "GitHub declined refresh (" + response.status + "). Check settings.",
+        );
+        return;
+      }
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 10000));
+        const { results, h } = await fetchData();
+        if (
+          facilities.every(
+            ({ facilityId: id }) =>
+              h[id]?.lastAttempt &&
+              h[id].lastAttempt !== health[id]?.lastAttempt &&
+              (h[id].status === "error" ||
+                results.some(
+                  (e) =>
+                    e.facilityId === id &&
+                    e.lastScrapedAt === h[id].lastSuccess,
+                )),
+          )
+        ) {
+          say("Refresh finished. Check facility status below.");
+          return;
+        }
+      }
+      say("Still waiting. Check GitHub Actions for progress.");
+    } catch {
+      say("Refresh unavailable. Check your connection and settings.");
+    } finally {
+      loading("");
+    }
+  }
+  const has = (x: string) => filters.includes(x);
+  const check = (x: string, checked: boolean) => (
+    <label key={x}>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={() =>
+          toggle(has(x) ? filters.filter((v) => v !== x) : [...filters, x])
+        }
+      />
+      {x}
+    </label>
+  );
+  const [am, pm, free, hide] = flags.map(has);
+  const list = events
+    .filter(
+      (e) =>
+        Date.parse(e.endIso) > now &&
+        !has(e.facilityName) &&
+        (cat === "All" ||
+          e.category === cat.toLowerCase() ||
+          (cat === "Swimming" && e.category === "swim")) &&
+        ((!am && !pm) ||
+          (am && e.startTime < "12:00") ||
+          (pm && e.startTime > "14:30")) &&
+        (!free || e.isPlayFree) &&
+        (!hide || !e.isCancelled),
+    )
+    .sort(
+      (a, b) =>
+        (sort === "Distance"
+          ? a.distanceKm - b.distanceKm
+          : sort === "Drive time"
+            ? a.driveMinutes - b.driveMinutes
+            : 0) ||
+        a.startIso.localeCompare(b.startIso) ||
+        a.driveMinutes - b.driveMinutes,
+    );
+  const month = mode === "Month";
+  const anchor = new Date(
+    Date.UTC(
+      day(today).getUTCFullYear(),
+      day(today).getUTCMonth() + offset,
+      1,
+      12,
+    ),
+  );
+  const first = month
+    ? anchor.toISOString().slice(0, 10)
+    : shift(today, 7 * offset);
+  const start = shift(first, -((day(first).getUTCDay() + 6) % 7));
+  const groups: [string, Session[]][] = [
+    [
+      "Happening now",
+      list.filter((e) => !e.isCancelled && Date.parse(e.startIso) <= now),
+    ],
+    [
+      "Up next today",
+      list.filter(
+        (e) =>
+          e.date === today && (e.isCancelled || Date.parse(e.startIso) > now),
+      ),
+    ],
+    ["Tomorrow", list.filter((e) => e.date === tomorrow)],
+  ];
+  const latest = Object.values(health)
+    .map((x) => x.lastSuccess)
+    .filter(Boolean)
+    .sort()
+    .pop();
+  function open(e?: Session) {
+    select(e);
+    modal.current?.showModal();
+  }
+  return (
+    <div className="out">
+      <div className="ow">
+        <div className="obar">
+          <button onClick={back}>‹ Flex Space</button>
+          <small>{ago(latest || "", now)}</small>
+          <button aria-label="Settings" onClick={() => open()}>
+            ⚙
+          </button>
+          <button className="on" disabled={!!busy} onClick={refresh}>
+            {busy ? <span role="status">{busy}</span> : "↻ Refresh"}
+          </button>
+        </div>
+        <header>
+          <small>OTTAWA, ON　 /　 {label(today)}</small>
+          <h1>Little Outings</h1>
+          <div>Toddler swims & gymnastics drop-ins</div>
+          <svg viewBox="0 0 360 175" aria-hidden="true">
+            <circle cx="190" cy="95" r="72" fill="#ffbf49" />
+            <path
+              d="M170 82v6m36-6v6m-25 9q7 10 15 0"
+              stroke="#26394a"
+              strokeWidth="5"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <path d="M15 175Q60 90 140 119T360 107V175" fill="#45bcb9" />
+            <g fill="none" strokeWidth="9" stroke="#255567">
+              <path d="M263 145V57a16 16 0 0 1 32 0M310 147V57a16 16 0 0 1 32 0M263 82h47m-47 24h47" />
+            </g>
+            <circle cx="95" cy="113" r="40" fill="#fff9ef" />
+            <path
+              d="M55 113q22-23 48-10Q86 85 95 73a40 40 0 0 1 40 40q-12-17-32-10q18 16 8 46a40 40 0 0 1-56-36"
+              fill="#fa735a"
+            />
+            <path
+              d="M0 175Q62 128 122 145T249 136T360 139V175"
+              fill="#2585ae"
+            />
+            <path
+              fill="white"
+              d="M30 51h58m-41 0q14-35 29 0"
+              stroke="white"
+              strokeWidth="14"
+              strokeLinecap="round"
+            />
+          </svg>
+        </header>
+        <div className="health">
+          {facilities.map((f, i) => {
+            const h = health[f.facilityId];
+            return (
+              <a
+                key={f.facilityId}
+                href={f.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className={h?.status}
+                title={h?.errorMessage || h?.status || "Awaiting sync"}
+              >
+                ●　{names[i]} ↗
+              </a>
+            );
+          })}
+        </div>
+        {msg && <p role="status">{msg}</p>}
+        {Object.values(health).some((x) => x.status === "error") && (
+          <p>Red facilities failed to sync. Saved times may be outdated.</p>
+        )}
+        <div className="opanel">
+          <div className="obar">
+            {["Today", "Week", "Month"].map((x) => (
+              <button
+                key={x}
+                className={mode === x ? "on" : ""}
+                onClick={() => {
+                  view(x);
+                  page(0);
+                }}
+              >
+                {x}
+              </button>
+            ))}
+            <select
+              aria-label="Sort by"
+              value={sort}
+              onChange={(e) => order(e.target.value)}
+            >
+              {["Time", "Drive time", "Distance"].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </div>
+          <div className="obar">
+            {["All", "Swimming", "Gymnastics"].map((x) => (
+              <button
+                key={x}
+                className={cat === x ? "on" : ""}
+                onClick={() => category(x)}
+              >
+                {x}
+              </button>
+            ))}
+            <details>
+              <summary>Facilities ▾</summary>
+              <div>
+                {facilities.map((f) =>
+                  check(f.facilityName, !has(f.facilityName)),
+                )}
+              </div>
+            </details>
+          </div>
+          <div className="obar">{flags.map((x) => check(x, has(x)))}</div>
+        </div>
+        {mode === "Today" ? (
+          groups.map(([title, items], i) =>
+            i === 0 && !items.length ? null : (
+              <section key={title}>
+                <h2>
+                  {title}　<small>{label(i === 2 ? tomorrow : today)}</small>
+                </h2>
+                <div className="ocards">
+                  {items.map((e) => (
+                    <Card key={e.id} e={e} />
+                  ))}
+                </div>
+                {!items.length && (
+                  <div className="empty">
+                    {busy ||
+                      (!events.length
+                        ? "No schedule loaded. Use the facility links above to verify times."
+                        : "No matching sessions.")}
+                  </div>
+                )}
+              </section>
+            ),
+          )
+        ) : (
+          <>
+            <div className="obar">
+              <button onClick={() => page(offset - 1)}>‹</button>
+              <strong>
+                {month
+                  ? anchor.toLocaleDateString("en-CA", {
+                      month: "long",
+                      year: "numeric",
+                      timeZone: zone,
+                    })
+                  : label(start) + " – " + label(shift(start, 6))}
+              </strong>
+              <button onClick={() => page(offset + 1)}>›</button>
+            </div>
+            <div className="ogrid">
+              {Array.from({ length: month ? 42 : 7 }, (_, i) => {
+                const date = shift(start, i),
+                  items = list.filter((e) => e.date === date);
+                return (
+                  <div key={date} className={date === today ? "current" : ""}>
+                    <b>{label(date)}</b>
+                    {items.map((e) => (
+                      <button
+                        key={e.id}
+                        className={e.category}
+                        onClick={() => open(e)}
+                      >
+                        {e.isCancelled ? "Cancelled " : ""}
+                        {time(e.startTime)} · {e.title}
+                        <br />
+                        {e.facilityName}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+        <p>Drive estimates from 103 Prince Albert St · Ottawa local time</p>
+        <dialog ref={modal}>
+          <button
+            style={{ float: "right" }}
+            onClick={() => modal.current?.close()}
+          >
+            Close
+          </button>
+          {selected ? (
+            <>
+              <h2>{label(selected.date)}</h2>
+              <Card e={selected} />
+            </>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const data = new FormData(e.currentTarget);
+                localStorage.outingRepo = data.get("repo");
+                localStorage.outingToken = data.get("token");
+                modal.current?.close();
+              }}
+            >
+              <h2>Refresh settings</h2>Leave blank to reload Firestore only.
+              GitHub credentials stay in this browser’s local storage,
+              accessible to scripts on this site. Use a trusted device.
+              <label>
+                GitHub repository
+                <input
+                  name="repo"
+                  placeholder="owner/repo"
+                  pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+"
+                  defaultValue={localStorage.outingRepo}
+                />
+              </label>
+              <label>
+                Actions write token
+                <input
+                  name="token"
+                  type="password"
+                  defaultValue={localStorage.outingToken}
+                />
+              </label>
+              <button className="on">Save settings</button>
+            </form>
+          )}
+        </dialog>
+      </div>
+    </div>
+  );
+}

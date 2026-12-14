@@ -79,9 +79,9 @@ If Anonymous Auth is not enabled, the deployed app will show `auth/configuration
 
 ## GitHub deployment
 
-GitHub Actions deploys every pushed branch to the live Firebase Hosting site using `.github/workflows/firebase-hosting.yml`. Add these repository secrets before relying on automatic deployment:
+GitHub Actions deploys pushes to main to the live Firebase Hosting site using `.github/workflows/deploy.yml`. Add these repository secrets before relying on automatic deployment:
 
-- `FIREBASE_SERVICE_ACCOUNT`: JSON service account credentials with permission to deploy Firebase Hosting for `flexspace-1`. Firestore rules deployment is kept as a separate manual command until this service account also has the required Firestore rules and Service Usage permissions.
+- `FIREBASE_SERVICE_ACCOUNT` contains the full JSON service account key for Hosting, rules and schedule sync. See Little Outings below.
 
 The deployed site will be available at:
 
@@ -141,3 +141,27 @@ Reports includes YTD income/expense cards, monthly and per-transaction averages,
 Run `npm test` for calculation, recurrence, transfer, business-day, CSV, scenario, reports and schema regressions. Run `npm run test:browser` for both the budgeting and vehicle workflows at desktop/mobile sizes, including persistence, backups, failed writes, multiple tabs and private setup links. Browser fixtures never contact the production backend.
 
 Cloud access rules are tested with `npm run test:firestore` using the demo Firestore emulator project and Java 21. CI runs these tests before deploying. The budget rules deployment reads the active ruleset and replaces only the marked FlowBudget block, preserving the other apps’ active access policies. Browser fixtures use isolated local test stores and never contact production Firebase.
+
+## Little Outings
+
+Choose Little Outings from the app menu or open `/?app=outings`. Use Node 24. Run `npm ci` then `npm run dev` from the repository root. The existing Firebase web configuration targets flexspace-1. The app displays saved sessions even if a later scrape fails. Verify times before leaving. Distance uses straight-line kilometres multiplied by 1.3 and drive time assumes about 35 km/h plus one minute. The home coordinates are public in the build.
+
+### First deployment
+
+1. Enable Cloud Firestore in Native mode. In Google Cloud IAM create a service account in flexspace-1 with Firebase Hosting Admin, Firebase Rules Admin, Service Usage Consumer and Cloud Datastore User. Under Keys choose Add key, Create new key, JSON. In GitHub Settings → Secrets and variables → Actions create the repository secret `FIREBASE_SERVICE_ACCOUNT` with the entire JSON. This is the only secret required. No FIREBASE_TOKEN is used. Keep the key out of Git and restrict workflow changes to trusted maintainers. Admin access includes other collections in this database.
+2. Push to main. The deployment workflow tests and builds the site, merges the managed rules block including read-only public access for events and sync_status into the active rules and deploys Hosting. Check existing rules for overlapping grants. Client writes must remain disabled.
+3. Before populating Firestore, inspect real results from a network that permits the five sites. From the repository root run
+
+   ```sh
+   cd scraper
+   npm ci
+   npx playwright install --with-deps chromium
+   npm test
+   node scrape.js --dry-run
+   ```
+
+4. In Actions → Ottawa drop-ins choose Run workflow on main for the initial sync. The schedule runs Sundays at 23:00 UTC (6 pm EST or 7 pm EDT). Each successful source replaces its future sessions atomically for the rolling 21-day schedule. Zero results and failures preserve data, update sync_status and fail the job. Check the logs and compare with source links if a parser needs updating. Nonzero partial results can still replace a schedule. Past documents are retained.
+
+### Optional on-demand scraping
+
+In GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens, generate a token with a short expiration, the correct resource owner, only this repository and Repository permissions → Actions → Read and write. Approve any required organization request. Open the gear in Little Outings, enter owner/repository and the token, and save. Refresh dispatches scrape.yml on main and checks every ten seconds for up to ten minutes. Without a token it reads Firestore only. The token can run other workflows too. Local storage is unencrypted and accessible by other scripts on the same origin. Use only a trusted browser, clear both fields and save to remove it, and revoke unused tokens.

@@ -137,6 +137,8 @@ service cloud.firestore {
       }
     }
     // BEGIN FLOWBUDGET CLOUD
+    match /events/{eventId} { allow read: if true; }
+    match /sync_status/{sourceId} { allow read: if true; }
     function fbSignedIn() { return request.auth != null; }
     function fbShape(value) {
       return value.keys().hasOnly(['name', 'ownerId', 'accessKey', 'dataJSON', 'revision', 'createdAt', 'updatedAt'])

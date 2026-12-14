@@ -1,0 +1,277 @@
+.out {
+  background: #faf8f2;
+  color: #193f46;
+  min-height: 100vh;
+  font: 15px/1.5 system-ui;
+  padding: 16px 4vw 60px;
+}
+.ow {
+  max-width: 1080px;
+  margin: auto;
+}
+.out button,
+.out select,
+.out summary {
+  cursor: pointer;
+  background: white;
+  border: 1px solid #dae3df;
+  border-radius: 24px;
+  padding: 9px 16px;
+  color: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  list-style: none;
+}
+.out button:hover,
+.out summary:hover {
+  border-color: #18736d;
+}
+.out .on {
+  background: #145951;
+  color: white;
+  border-color: transparent;
+}
+.obar,
+.health,
+.oa {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.obar small,
+.obar select,
+.obar details {
+  margin-left: auto;
+}
+.out header {
+  position: relative;
+  background: #d5efe9;
+  overflow: hidden;
+  padding: 34px 4%;
+  border-radius: 28px;
+  margin-top: 21px;
+}
+.out header svg {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 44%;
+}
+.out header small {
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+.out h1 {
+  font: bold clamp(36px, 5vw, 66px)/1.1 Georgia;
+  letter-spacing: -2px;
+  margin: 8px 0;
+}
+.health {
+  margin: 18px 0;
+}
+.health a {
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  background: #ecece7;
+  color: #556163;
+  padding: 6px 13px;
+  border-radius: 20px;
+}
+.health .ok {
+  background: #def3df;
+  color: #276340;
+}
+.health .warning,
+.out mark {
+  background: #fff0bb;
+  color: #814800;
+}
+.health .error {
+  background: #ffe1d9;
+  color: #9e322d;
+}
+.opanel,
+.out article,
+.empty,
+.ogrid > div {
+  border: 1px solid #e5e4da;
+  background: white;
+  border-radius: 20px;
+  padding: 10px 22px;
+}
+.opanel .obar:first-child {
+  padding-bottom: 15px;
+  border-bottom: 1px solid #eee;
+}
+.out details {
+  position: relative;
+}
+.out details div {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  background: white;
+  padding: 16px;
+  width: min(315px, 77vw);
+  border-radius: 16px;
+  box-shadow: 0 10px 35px #1233;
+  z-index: 1;
+}
+.out label {
+  display: block;
+  font-size: 14px;
+  padding: 5px 9px 5px 0;
+  cursor: pointer;
+}
+.out input {
+  accent-color: #19766d;
+  vertical-align: middle;
+  margin-right: 7px;
+}
+.out h2 {
+  font: bold 26px Georgia;
+  margin: 28px 0 14px;
+}
+.out h2 small,
+.out p,
+.empty {
+  font: 14px system-ui;
+  color: #546a6a;
+}
+.empty {
+  padding: 26px;
+  border-style: dashed;
+}
+.ocards,
+.ogrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 14px;
+}
+.out .swim {
+  background: #e1f3fc;
+  color: #165674;
+  border-color: #c6e5f6;
+}
+.out .gymnastics {
+  background: #ffeadf;
+  color: #903f28;
+  border-color: #ffd8c2;
+}
+.out article {
+  padding: 22px;
+}
+.out h3 {
+  font-size: 23px;
+  margin: 6px 0;
+}
+.out mark {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 8px;
+  margin: 6px 4px 0 0;
+  font-size: 13px;
+}
+.oa a {
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ogrid {
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.ogrid > div {
+  padding: 7px;
+  border-radius: 10px;
+  font-size: 12px;
+  min-height: 90px;
+}
+.ogrid .current {
+  border: 2px solid teal;
+}
+.ogrid button {
+  width: 100%;
+  text-align: left;
+  padding: 6px;
+  border-radius: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.out dialog {
+  border: 0;
+  border-radius: 24px;
+  color: inherit;
+  max-width: min(480px, 94vw);
+  padding: 24px;
+}
+.out dialog::backdrop {
+  background: #14313477;
+}
+.out form input {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #aaa;
+}
+.out button [role="status"]::before {
+  content: "";
+  display: inline-block;
+  border: 2px solid;
+  border-top-color: transparent;
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  animation: ospin 1s linear infinite;
+}
+@keyframes ospin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 760px) {
+  .ogrid {
+    grid-template-columns: 1fr;
+  }
+  .ogrid > div {
+    min-height: 0;
+  }
+  .out header {
+    padding: 21px 18px 100px;
+  }
+  .out header svg {
+    width: 205px;
+  }
+  .out button,
+  .out select,
+  .out summary {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .opanel {
+    padding: 4px 12px;
+  }
+  .obar {
+    gap: 5px;
+  }
+  .obar small {
+    font-size: 11px;
+  }
+  .health a {
+    font-size: 12px;
+    padding: 5px 9px;
+  }
+  .out label {
+    font-size: 13px;
+  }
+  .out h2 {
+    font-size: 22px;
+  }
+}
