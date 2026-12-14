@@ -156,7 +156,18 @@ function Actions({ e }: { e: Session }) {
     <div className="oa">
       <Share e={e} />
       <a href={e.sourceUrl} target="_blank" rel="noreferrer">
-        Verify source ↗
+        Verify source{" "}
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
+          <path d="M4 12 12 4M5 4h7v7" />
+        </svg>
       </a>
       {!e.isCancelled && (
         <>
@@ -165,7 +176,7 @@ function Actions({ e }: { e: Session }) {
             target="_blank"
             rel="noreferrer"
           >
-            + Add to Google Calendar
+            + <span>Add to </span>Google Calendar
           </a>
           <a
             download={e.id + ".ics"}
@@ -204,7 +215,7 @@ function Card({
         {time(e.startTime)} – {time(e.endTime)}
       </b>
       <h3>{e.title}</h3>
-      {e.facilityName} · ~{e.driveMinutes} min drive · {e.distanceKm} km
+      {e.facilityName} · ~{e.driveMinutes} min drive · {e.distanceKm} km
       <div>
         {[
           e.isCancelled && "Cancelled",
@@ -253,6 +264,18 @@ const flags = [
 ];
 export default function Outings({ back }: { back: () => void }) {
   useOutingsInstall();
+  const [phone, setPhone] = useState(
+    () => matchMedia("(max-width: 760px)").matches,
+  );
+  const [sources, showSources] = useState(false);
+  const [picked, pick] = useState("");
+  const sheet = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const media = matchMedia("(max-width: 760px)");
+    const update = () => setPhone(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [nap, setNap] = useState(readNap);
   const [saved, showSaved] = useState(false);
   const [now, tick] = useState(Date.now),
@@ -428,6 +451,28 @@ export default function Outings({ back }: { back: () => void }) {
     ? anchor.toISOString().slice(0, 10)
     : shift(today, 7 * offset);
   const start = shift(first, -((day(first).getUTCDay() + 6) % 7));
+  const inMonth = (date: string) => date.slice(0, 7) === first.slice(0, 7);
+  const focusDate = inMonth(picked)
+    ? picked
+    : (list
+        .map((e) => e.date)
+        .filter(inMonth)
+        .sort()[0] ?? (offset === 0 ? today : first));
+  const categories = ["All", "Swimming", "Gymnastics", "Library", "Skating"];
+  const sortControl = (
+    <select
+      aria-label="Sort by"
+      value={sort}
+      onChange={(e) => order(e.target.value)}
+    >
+      {["Time", "Drive time", "Distance"].map((x) => (
+        <option key={x}>{x}</option>
+      ))}
+    </select>
+  );
+  const activeFilters = filters.filter(
+    (x) => nap.enabled || x !== "Hide nap conflicts",
+  ).length;
   const groups: [string, Session[]][] = [
     [
       "Happening now",
@@ -461,7 +506,19 @@ export default function Outings({ back }: { back: () => void }) {
       <div className="ow">
         <div className="obar">
           <button onClick={back}>‹ Flex Space</button>
-          <small>{ago(latest || "", now)}</small>
+          {phone ? (
+            <button
+              className="sourceToggle"
+              aria-expanded={sources}
+              onClick={() => showSources(!sources)}
+              aria-label="Facility status"
+            >
+              {ago(latest || "", now).replace("Last synced", "Synced")}{" "}
+              {sources ? "▴" : "▾"}
+            </button>
+          ) : (
+            <small>{ago(latest || "", now)}</small>
+          )}
           <button aria-label="Settings" onClick={() => open()}>
             ⚙
           </button>
@@ -512,7 +569,7 @@ export default function Outings({ back }: { back: () => void }) {
               : "No saved sessions available. Connect to load schedules."}
           </p>
         )}
-        <div className="health">
+        <div className="health" hidden={phone && !sources}>
           {facilities.map((f, i) => {
             const h = health[f.facilityId];
             return (
@@ -550,8 +607,16 @@ export default function Outings({ back }: { back: () => void }) {
             {["Today", "Week", "Month"].map((x) => (
               <button
                 key={x}
+                aria-pressed={mode === x}
                 className={mode === x ? "on" : ""}
-                onClick={() => {
+                onClick={(e) => {
+                  if (phone && window.scrollY > 0) {
+                    const panel = e.currentTarget.closest(".opanel");
+                    requestAnimationFrame(() =>
+                      panel?.scrollIntoView({ block: "start" }),
+                    );
+                  }
+                  pick("");
                   view(x);
                   page(0);
                 }}
@@ -559,43 +624,104 @@ export default function Outings({ back }: { back: () => void }) {
                 {x}
               </button>
             ))}
-            <select
-              aria-label="Sort by"
-              value={sort}
-              onChange={(e) => order(e.target.value)}
-            >
-              {["Time", "Drive time", "Distance"].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </div>
-          <div className="obar">
-            {["All", "Swimming", "Gymnastics", "Library", "Skating"].map(
-              (x) => (
-                <button
-                  key={x}
-                  className={cat === x ? "on" : ""}
-                  onClick={() => category(x)}
+            {phone ? (
+              <button
+                className="filters-open"
+                onClick={() => {
+                  sheet.current?.showModal();
+                  if (sheet.current) sheet.current.scrollTop = 0;
+                }}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  aria-hidden="true"
                 >
-                  {x}
-                </button>
-              ),
+                  <path d="M1 6h5m4 0h9M1 14h9m4 0h5" />
+                  <circle cx="8" cy="6" r="2" />
+                  <circle cx="12" cy="14" r="2" />
+                </svg>
+                Filters{activeFilters ? " · " + activeFilters : ""}
+              </button>
+            ) : (
+              sortControl
             )}
-            <details>
-              <summary>Facilities ▾</summary>
-              <div>
+          </div>
+          {phone ? (
+            <>
+              <div className="quick-row">
+                <select
+                  aria-label="Activity"
+                  value={cat}
+                  onChange={(e) => category(e.target.value)}
+                >
+                  {categories.map((x) => (
+                    <option key={x} value={x}>
+                      {x === "All" ? "All activities" : x}
+                    </option>
+                  ))}
+                </select>{" "}
+                {sortControl}
+              </div>
+              <dialog ref={sheet} aria-label="Filters" className="filter-sheet">
+                <div className="sheet-head">
+                  <h2>Filters</h2>
+                  <button onClick={() => toggle([])}>Reset</button>
+                </div>
+                {flags.map((x) => check(x, has(x)))}
+                {nap.enabled &&
+                  check("Hide nap conflicts", has("Hide nap conflicts"))}
+                <h3>Facilities</h3>
                 {facilities.map((f) =>
                   check(f.facilityName, !has(f.facilityName)),
                 )}
+                <div className="sheet-foot">
+                  <button className="on" onClick={() => sheet.current?.close()}>
+                    Done
+                  </button>
+                </div>
+              </dialog>
+            </>
+          ) : (
+            <>
+              {" "}
+              <div className="obar">
+                {categories.map((x) => (
+                  <button
+                    key={x}
+                    className={cat === x ? "on" : ""}
+                    onClick={() => category(x)}
+                  >
+                    {x}
+                  </button>
+                ))}
+                <details>
+                  <summary>Facilities ▾</summary>
+                  <div>
+                    {facilities.map((f) =>
+                      check(f.facilityName, !has(f.facilityName)),
+                    )}
+                  </div>
+                </details>
               </div>
-            </details>
-          </div>
-          <div className="obar">
-            {flags.map((x) => check(x, has(x)))}
-            {nap.enabled &&
-              check("Hide nap conflicts", has("Hide nap conflicts"))}
-          </div>
+              <div className="obar">
+                {flags.map((x) => check(x, has(x)))}
+                {nap.enabled &&
+                  check("Hide nap conflicts", has("Hide nap conflicts"))}
+              </div>
+            </>
+          )}
         </div>
+        {phone && mode === "Week" && shift(start, 6) < today && (
+          <p>
+            Only upcoming outings are shown.{" "}
+            <button onClick={() => page(0)}>This week</button>
+          </p>
+        )}
         {mode === "Today" ? (
           groups.map(([title, items], i) =>
             i === 0 && !items.length ? null : (
@@ -621,8 +747,16 @@ export default function Outings({ back }: { back: () => void }) {
           )
         ) : (
           <>
-            <div className="obar">
-              <button onClick={() => page(offset - 1)}>‹</button>
+            <div className="obar date-nav">
+              <button
+                aria-label="Previous period"
+                onClick={() => {
+                  pick("");
+                  page(offset - 1);
+                }}
+              >
+                ‹
+              </button>
               <strong>
                 {month
                   ? anchor.toLocaleDateString("en-CA", {
@@ -632,15 +766,53 @@ export default function Outings({ back }: { back: () => void }) {
                     })
                   : label(start) + " – " + label(shift(start, 6))}
               </strong>
-              <button onClick={() => page(offset + 1)}>›</button>
+              <button
+                aria-label="Next period"
+                onClick={() => {
+                  pick("");
+                  page(offset + 1);
+                }}
+              >
+                ›
+              </button>
             </div>
+            {phone && month && (
+              <div className="date-picker">
+                {["M", "T", "W", "T", "F", "S", "S"].map((x, i) => (
+                  <b key={i}>{x}</b>
+                ))}
+                {Array.from({ length: 42 }, (_, i) => {
+                  const date = shift(start, i),
+                    count = list.filter((e) => e.date === date).length;
+                  if (!inMonth(date))
+                    return date < first ? <span key={date} /> : null;
+                  return (
+                    <button
+                      key={date}
+                      aria-label={label(date) + ", " + count + " outings"}
+                      aria-pressed={focusDate === date}
+                      aria-current={date === today ? "date" : undefined}
+                      onClick={() => pick(date)}
+                    >
+                      {Number(date.slice(-2))}
+                      {count > 0 && <i />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div className="ogrid">
               {Array.from({ length: month ? 42 : 7 }, (_, i) => {
                 const date = shift(start, i),
                   items = list.filter((e) => e.date === date);
+                if (phone && (month ? date !== focusDate : date < today))
+                  return null;
                 return (
                   <div key={date} className={date === today ? "current" : ""}>
                     <b>{label(date)}</b>
+                    {phone && !items.length && (
+                      <small> · No matching outings</small>
+                    )}
                     {items.map((e) => (
                       <button
                         key={e.id}
@@ -655,7 +827,8 @@ export default function Outings({ back }: { back: () => void }) {
                         {!month && <Fit value={napFit(e, nap)} />}
                         <span className="activity-kind">{e.category}</span>
                         {e.isCancelled ? "Cancelled " : ""}
-                        {time(e.startTime)} · {e.title}
+                        {time(e.startTime)}
+                        {phone && " – " + time(e.endTime)} · {e.title}
                         <br />
                         {e.facilityName}
                       </button>
@@ -673,7 +846,11 @@ export default function Outings({ back }: { back: () => void }) {
             OttRec data © Patrick Gaskin
           </a>
         </p>
-        <dialog ref={modal}>
+        <dialog
+          ref={modal}
+          className="out-detail"
+          aria-label={selected?.title || "Settings"}
+        >
           <button
             style={{ float: "right" }}
             onClick={() => modal.current?.close()}

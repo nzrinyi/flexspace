@@ -243,21 +243,14 @@
   .ogrid > div {
     min-height: 0;
   }
-  .out header {
-    padding: 21px 18px 100px;
-  }
-  .out header svg {
-    width: 205px;
-  }
+
   .out button,
   .out select,
   .out summary {
     padding: 8px 10px;
     font-size: 13px;
   }
-  .opanel {
-    padding: 4px 12px;
-  }
+
   .obar {
     gap: 5px;
   }
@@ -401,4 +394,388 @@
   padding: 12px 18px;
   z-index: 50;
   font-size: 14px;
+}
+.out .health[hidden] {
+  display: none;
+}
+@media (max-width: 760px) {
+  body:has(.out dialog[open]) {
+    overflow: hidden;
+  }
+  .out {
+    padding: max(5px, env(safe-area-inset-top)) 12px
+      calc(30px + env(safe-area-inset-bottom));
+    font-size: 14px;
+    min-height: 100dvh;
+  }
+  .out button,
+  .out select,
+  .out .oa a,
+  .health a {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  .out input,
+  .out select,
+  .out textarea,
+  .out form select {
+    font-size: 16px;
+  }
+  .ow > .obar:first-child {
+    margin: 0 0 6px;
+    gap: 2px;
+  }
+  .ow > .obar:first-child button {
+    padding: 5px 8px;
+  }
+  .out .sourceToggle {
+    flex: 1;
+    font-size: 12px;
+    background: none;
+    border: 0;
+    color: #466568;
+  }
+  .ow > .obar:first-child button[aria-label="Settings"] {
+    font-size: 19px;
+    width: 44px;
+    background: transparent;
+    border: 0;
+  }
+  .out header {
+    padding: 17px 14px;
+    border-radius: 18px;
+    margin: 0;
+  }
+  .out header > div {
+    display: none;
+  }
+  .out header svg {
+    width: min(40%, 190px);
+  }
+  .out header small {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .out h1 {
+    font-size: clamp(27px, 8vw, 38px);
+    letter-spacing: -1px;
+    margin: 3px 0 0;
+  }
+  .out .forecast {
+    margin: 6px 0;
+    padding: 9px 12px;
+    gap: 3px 10px;
+    font-size: 13px;
+    border-radius: 14px;
+  }
+  .forecast a {
+    order: -1;
+    font-size: 11px;
+  }
+  .forecast strong,
+  .forecast span:first-of-type {
+    order: -2;
+  }
+  .forecast span:nth-of-type(2) {
+    flex-basis: 44%;
+  }
+  .forecast div {
+    font-size: 12px;
+    line-height: 1.35;
+    margin-top: 3px;
+  }
+  .out .health {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 8px 0;
+    gap: 5px;
+  }
+  .health a {
+    display: flex;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 12px;
+  }
+  .ow > p {
+    font-size: 13px;
+    margin: 8px 3px;
+  }
+  .out .opanel {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    margin: 0 -2px;
+    padding: 6px 2px;
+    background: #faf8f2;
+    border: 0;
+    border-radius: 0;
+  }
+  .out .opanel .obar:first-child {
+    margin: 0;
+    padding: 3px;
+    background: #e7ede7;
+    border: 0;
+    border-radius: 15px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr) 1.4fr;
+    gap: 2px;
+  }
+  .opanel .obar button {
+    padding: 4px 1px;
+    border: 0;
+    border-radius: 13px;
+  }
+  .opanel .obar button:not(.on, .filters-open) {
+    background: none;
+  }
+  .filters-open {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .quick-row {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 7px;
+    margin-top: 6px;
+  }
+  .quick-row select {
+    width: 100%;
+    min-width: 0;
+    border-radius: 13px;
+    padding: 6px 10px;
+  }
+  .out h2 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+    margin: 16px 2px 9px;
+  }
+  .out h2 small {
+    font-size: 13px;
+  }
+  .out .empty {
+    padding: 14px 16px;
+    border-radius: 14px;
+  }
+  .out article {
+    padding: 15px;
+    font-size: 14px;
+    border-radius: 18px;
+    overflow-wrap: anywhere;
+  }
+  .out article > b {
+    display: block;
+    font-size: 16px;
+  }
+  .out article h3 {
+    font-size: 21px;
+    line-height: 1.2;
+    margin: 5px 0;
+  }
+  .out .oa {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    border-top: 1px solid #163c491f;
+    padding-top: 8px;
+    margin: 12px 0 0;
+  }
+  .out .oa a,
+  .out .oa button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: #ffffffa8;
+    border: 0;
+    text-decoration: none;
+    text-align: center;
+    line-height: 1.3;
+    padding: 5px;
+    font-size: 13px;
+  }
+  .date-nav {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    text-align: center;
+  }
+  .date-nav button {
+    font-size: 24px;
+    padding: 0;
+  }
+  .date-picker {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    align-items: center;
+    background: white;
+    border: 1px solid #e5e4da;
+    border-radius: 18px;
+    padding: 8px 2px;
+    margin-bottom: 12px;
+  }
+  .date-picker b {
+    font-size: 11px;
+    color: #59706e;
+    line-height: 24px;
+  }
+  .date-picker button {
+    position: relative;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    font-size: 15px;
+  }
+  .date-picker button[aria-current="date"] {
+    border-color: #19766d;
+  }
+  .date-picker button[aria-pressed="true"] {
+    background: #145951;
+    color: white;
+  }
+  .date-picker i {
+    position: absolute;
+    bottom: 4px;
+    left: calc(50% - 2.5px);
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .out .ogrid {
+    gap: 9px;
+  }
+  .ogrid > div {
+    padding: 11px;
+    border-radius: 16px;
+    font-size: 14px;
+  }
+  .out .ogrid button {
+    display: block;
+    padding: 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    border-radius: 12px;
+  }
+  .out .ogrid .activity-kind {
+    display: inline-block;
+    margin-right: 6px;
+  }
+  .out .ogrid button .ideal,
+  .out .ogrid button .overlap {
+    float: right;
+  }
+  .out dialog {
+    margin: auto auto 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 90dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 24px 24px 0 0;
+    padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
+  }
+  .out .filter-sheet {
+    padding: 0 18px;
+  }
+  .sheet-head,
+  .sheet-foot {
+    position: sticky;
+    background: white;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+  }
+  .sheet-head {
+    top: 0;
+    border-bottom: 1px solid #e5e4da;
+  }
+  .sheet-foot {
+    bottom: 0;
+    border-top: 1px solid #e5e4da;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .sheet-foot button {
+    width: 100%;
+  }
+  .filter-sheet label {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    font-size: 15px;
+  }
+  .out input[type="checkbox"] {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+  }
+  .out-detail > button {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .out-detail h2 {
+    min-height: 44px;
+    margin: 0 0 10px;
+    align-items: center;
+  }
+  .out form input,
+  .out form textarea {
+    min-width: 0;
+    max-width: 100%;
+    margin: 4px 0;
+  }
+  .out .nap div {
+    gap: 4px;
+  }
+  .out .nap input[type="time"] {
+    padding: 8px 4px;
+  }
+  .out .nap {
+    margin: 0;
+    padding: 10px;
+  }
+  .out button:focus-visible,
+  .out a:focus-visible {
+    outline: 3px solid #20698b;
+  }
+}
+@media (max-width: 355px) {
+  .out {
+    padding-inline: 8px;
+  }
+  .out .forecast {
+    gap: 4px 8px;
+    font-size: 12px;
+  }
+  .ow > .obar:first-child button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .out header svg {
+    width: 37%;
+  }
+  .out .nap div {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .oa a span {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (max-height: 520px) {
+  .out .opanel {
+    position: static;
+  }
+}
+@media (max-width: 760px) {
+  .out .ogrid button,
+  .out article {
+    scroll-margin-top: 120px;
+  }
 }
