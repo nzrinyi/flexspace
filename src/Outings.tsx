@@ -2,10 +2,14 @@ import { useState, useEffect, useRef } from "react";
 import {
   collection,
   getDocsFromServer,
+  onSnapshot,
   query,
   where,
 } from "firebase/firestore";
-import { db } from "./firebase";
+import { db } from "./outingsDb";
+import { napFit, readNap, shareOuting, type Nap } from "./outingsFamily";
+import { OutingWeather } from "./OutingWeather";
+import { useOutingsInstall } from "./outingsInstall";
 import { facilities } from "./facilities";
 import "./outings.css";
 type Session = (typeof facilities)[number] & {
@@ -50,6 +54,67 @@ const time = (s: string) =>
   (+s.slice(0, 2) < 12 ? " am" : " pm");
 const stamp = (s: string) =>
   new Date(s).toISOString().replace(/[-:]/g, "").replace(".000", "");
+function Share({ e }: { e: Session }) {
+  const [toast, notify] = useState("");
+  const timer = useRef<number>();
+  useEffect(() => () => clearTimeout(timer.current), []);
+  async function share() {
+    const message =
+      (e.isCancelled ? "Cancelled: " : "Want to do ") +
+      e.title +
+      " at " +
+      e.facilityName +
+      " on " +
+      label(e.date) +
+      " at " +
+      time(e.startTime) +
+      "–" +
+      time(e.endTime) +
+      (e.isCancelled ? "." : "?") +
+      " (~" +
+      e.driveMinutes +
+      " min drive" +
+      (e.isPlayFree ? ", Play Free" : "") +
+      ") — Verify: " +
+      e.sourceUrl;
+    notify(await shareOuting(e.title, message));
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => notify(""), 2600);
+  }
+  return (
+    <>
+      <button className="share" onClick={share}>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <path d="m8 11 8-5M8 13l8 5" />
+          <circle cx="5" cy="12" r="3" />
+          <circle cx="19" cy="5" r="3" />
+          <circle cx="19" cy="19" r="3" />
+        </svg>
+        Share
+      </button>
+      {toast && (
+        <span role="status" className="copied">
+          {toast}
+        </span>
+      )}
+    </>
+  );
+}
+function Fit({ value }: { value: string }) {
+  return value ? (
+    <span className={value === "Ideal window" ? "ideal" : "overlap"}>
+      {value}
+    </span>
+  ) : null;
+}
 function Actions({ e }: { e: Session }) {
   const start = stamp(e.startIso),
     end = stamp(e.endIso),
@@ -89,6 +154,7 @@ function Actions({ e }: { e: Session }) {
   ].join("\r\n");
   return (
     <div className="oa">
+      <Share e={e} />
       <a href={e.sourceUrl} target="_blank" rel="noreferrer">
         Verify source ↗
       </a>
@@ -114,9 +180,23 @@ function Actions({ e }: { e: Session }) {
     </div>
   );
 }
-function Card({ e }: { e: Session }) {
+function Card({
+  e,
+  nap,
+  detail = false,
+}: {
+  e: Session;
+  nap: Nap;
+  detail?: boolean;
+}) {
+  const fit = napFit(e, nap);
   return (
-    <article className={e.category}>
+    <article
+      className={
+        e.category + (!detail && fit === "Overlaps nap" ? " dimmed" : "")
+      }
+    >
+      <Fit value={fit} />
       <span className="activity-kind">
         {e.category === "swim" ? "Swimming" : e.category}
       </span>
@@ -172,6 +252,9 @@ const flags = [
   "Hide cancelled",
 ];
 export default function Outings({ back }: { back: () => void }) {
+  useOutingsInstall();
+  const [nap, setNap] = useState(readNap);
+  const [saved, showSaved] = useState(false);
   const [now, tick] = useState(Date.now),
     [events, set] = useState<Session[]>([]),
     [health, status] = useState<Record<string, Health>>({}),
@@ -204,11 +287,32 @@ export default function Outings({ back }: { back: () => void }) {
     return { results, h };
   }
   useEffect(() => {
-    fetchData()
-      .catch(() =>
-        say("Couldn’t load schedules. Check the facility links below."),
-      )
-      .finally(() => loading(""));
+    function failed() {
+      loading("");
+      showSaved(true);
+    }
+    const stopEvents = onSnapshot(
+      query(collection(db, "events"), where("date", ">=", today)),
+      { includeMetadataChanges: true },
+      (snap) => {
+        set(snap.docs.map((x) => ({ ...x.data(), id: x.id }) as Session));
+        showSaved(snap.metadata.fromCache);
+        loading("");
+      },
+      failed,
+    );
+    const stopStatus = onSnapshot(
+      collection(db, "sync_status"),
+      (snap) =>
+        status(
+          Object.fromEntries(snap.docs.map((x) => [x.id, x.data() as Health])),
+        ),
+      failed,
+    );
+    return () => {
+      stopEvents();
+      stopStatus();
+    };
   }, [today]);
   async function refresh(inputs?: { facility: string; schedule: string }) {
     say("");
@@ -291,6 +395,7 @@ export default function Outings({ back }: { back: () => void }) {
       (e) =>
         Date.parse(e.endIso) > now &&
         !has(e.facilityName) &&
+        (!has("Hide nap conflicts") || napFit(e, nap) !== "Overlaps nap") &&
         (cat === "All" ||
           e.category === cat.toLowerCase() ||
           (cat === "Swimming" && e.category === "swim")) &&
@@ -344,7 +449,12 @@ export default function Outings({ back }: { back: () => void }) {
     .pop();
   function open(e?: Session) {
     select(e);
+    modal.current?.querySelector("form")?.reset();
+    modal.current
+      ?.querySelector<HTMLInputElement>("[name=napEnd]")
+      ?.setCustomValidity("");
     modal.current?.showModal();
+    if (modal.current) modal.current.scrollTop = 0;
   }
   return (
     <div className="out">
@@ -394,6 +504,14 @@ export default function Outings({ back }: { back: () => void }) {
             />
           </svg>
         </header>
+        {!month && <OutingWeather today={today} />}
+        {saved && (
+          <p role="status">
+            {events.length
+              ? "Showing saved schedules. Times may have changed."
+              : "No saved sessions available. Connect to load schedules."}
+          </p>
+        )}
         <div className="health">
           {facilities.map((f, i) => {
             const h = health[f.facilityId];
@@ -472,7 +590,11 @@ export default function Outings({ back }: { back: () => void }) {
               </div>
             </details>
           </div>
-          <div className="obar">{flags.map((x) => check(x, has(x)))}</div>
+          <div className="obar">
+            {flags.map((x) => check(x, has(x)))}
+            {nap.enabled &&
+              check("Hide nap conflicts", has("Hide nap conflicts"))}
+          </div>
         </div>
         {mode === "Today" ? (
           groups.map(([title, items], i) =>
@@ -483,7 +605,7 @@ export default function Outings({ back }: { back: () => void }) {
                 </h2>
                 <div className="ocards">
                   {items.map((e) => (
-                    <Card key={e.id} e={e} />
+                    <Card key={e.id} e={e} nap={nap} />
                   ))}
                 </div>
                 {!items.length && (
@@ -522,9 +644,15 @@ export default function Outings({ back }: { back: () => void }) {
                     {items.map((e) => (
                       <button
                         key={e.id}
-                        className={e.category}
+                        className={
+                          e.category +
+                          (!month && napFit(e, nap) === "Overlaps nap"
+                            ? " dimmed"
+                            : "")
+                        }
                         onClick={() => open(e)}
                       >
+                        {!month && <Fit value={napFit(e, nap)} />}
                         <span className="activity-kind">{e.category}</span>
                         {e.isCancelled ? "Cancelled " : ""}
                         {time(e.startTime)} · {e.title}
@@ -555,13 +683,30 @@ export default function Outings({ back }: { back: () => void }) {
           {selected ? (
             <>
               <h2>{label(selected.date)}</h2>
-              <Card e={selected} />
+              <Card e={selected} nap={nap} detail />
             </>
           ) : (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 const data = new FormData(e.currentTarget);
+                const next = {
+                  enabled: data.has("napEnabled"),
+                  start: String(data.get("napStart")),
+                  end: String(data.get("napEnd")),
+                  buffer: Number(data.get("napBuffer")),
+                };
+                if (next.start >= next.end) {
+                  const el =
+                    e.currentTarget.querySelector<HTMLInputElement>(
+                      "[name=napEnd]",
+                    )!;
+                  el.setCustomValidity("Choose an end time after nap start.");
+                  el.reportValidity();
+                  return;
+                }
+                setNap(next);
+                localStorage.setItem("outings.nap", JSON.stringify(next));
                 localStorage.outingRepo = data.get("repo");
                 localStorage.outingToken = data.get("token");
                 modal.current?.close();
@@ -587,7 +732,58 @@ export default function Outings({ back }: { back: () => void }) {
                 }
               }}
             >
-              <h2>Refresh settings</h2>Leave blank to reload Firestore only.
+              <h2>Settings</h2>
+              <fieldset
+                className="nap"
+                onInput={(e) =>
+                  e.currentTarget
+                    .querySelector<HTMLInputElement>("[name=napEnd]")
+                    ?.setCustomValidity("")
+                }
+              >
+                <legend>Toddler Nap Window</legend>
+                <label>
+                  <input
+                    type="checkbox"
+                    name="napEnabled"
+                    defaultChecked={nap.enabled}
+                  />{" "}
+                  Enable Nap Window Filter
+                </label>
+                <div>
+                  <label>
+                    Nap Start
+                    <input
+                      required
+                      type="time"
+                      name="napStart"
+                      defaultValue={nap.start}
+                    />
+                  </label>
+                  <label>
+                    Nap End
+                    <input
+                      required
+                      type="time"
+                      name="napEnd"
+                      defaultValue={nap.end}
+                    />
+                  </label>
+                </div>
+                <label>
+                  Drive + Prep Buffer (minutes)
+                  <input
+                    type="number"
+                    name="napBuffer"
+                    min="0"
+                    max="1440"
+                    required
+                    defaultValue={nap.buffer}
+                  />
+                </label>
+                <button className="on">Save settings</button>
+              </fieldset>
+              <h3>Refresh settings</h3>Leave blank to reload Firestore only.
               GitHub credentials stay in this browser’s local storage,
               accessible to scripts on this site. Use a trusted device.
               <label>
@@ -607,7 +803,7 @@ export default function Outings({ back }: { back: () => void }) {
                   defaultValue={localStorage.outingToken}
                 />
               </label>
-              <button className="on">Save settings</button>
+              <button className="on">Save refresh settings</button>
               <h3>Paste schedule / Quick Import</h3>
               <p>
                 Send public City schedules only to GitHub Actions. Paste a dated

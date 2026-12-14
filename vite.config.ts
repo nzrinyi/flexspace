@@ -1,6 +1,39 @@
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "outings-offline-shell",
+      apply: "build",
+      writeBundle({ dir }) {
+        const out = dir || "dist";
+        const assets = readdirSync(join(out, "assets")).filter(
+          (name) => /\.(css|js)$/.test(name) && !name.startsWith("FlowBudget-"),
+        );
+        const files = [
+          "/manifest.webmanifest",
+          "/outings.svg",
+          "/outings-180.png",
+          "/outings-192.png",
+          "/outings-512.png",
+          ...assets.map((name) => "/assets/" + name),
+        ];
+        const hash = createHash("sha256");
+        for (const file of ["/index.html", ...files])
+          hash.update(readFileSync(join(out, file)));
+        const worker = readFileSync("sw.js", "utf8")
+          .replace("__OUTING_FILES__", JSON.stringify(files))
+          .replace(
+            "__OUTING_VERSION__",
+            JSON.stringify(hash.digest("hex").slice(0, 16)),
+          );
+        writeFileSync(join(out, "sw.js"), worker);
+      },
+    },
+  ],
 });

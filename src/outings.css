@@ -311,3 +311,94 @@
   border: 1px solid #aac4bd;
   border-radius: 10px;
 }
+.out .forecast {
+  display: flex;
+  gap: 7px 18px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  background: #edf6f1;
+  border-radius: 18px;
+  padding: 14px 18px;
+  font-size: 14px;
+  color: #215557;
+}
+.forecast a {
+  margin-left: auto;
+  font-size: 12px;
+  color: inherit;
+}
+.forecast div {
+  flex-basis: 100%;
+  font-size: 13px;
+}
+.out .nap {
+  border: 1px solid #b8dad0;
+  border-radius: 18px;
+  background: #f0f9f5;
+  padding: 16px;
+  min-width: 0;
+}
+.out .nap legend {
+  font-weight: 700;
+}
+.out .nap div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.out .nap label,
+.out .nap input {
+  min-width: 0;
+}
+.out .nap input[type="checkbox"] {
+  display: inline-block;
+  width: auto;
+  margin: 0 5px;
+}
+.out .dimmed {
+  opacity: 0.48;
+}
+.out .dimmed:focus-within,
+.out .dimmed:hover {
+  opacity: 1;
+}
+.out .ideal,
+.out .overlap {
+  display: inline-block;
+  font-size: 12px;
+  padding: 3px 7px;
+  border-radius: 12px;
+  font-weight: 650;
+  margin: 0 5px 6px 0;
+}
+.out .ideal {
+  color: #15573b;
+  background: #c6f2d5;
+}
+.out .overlap {
+  color: #372d50;
+  background: #f4efff;
+}
+.out .share {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.out .copied {
+  position: fixed;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  border-radius: 16px;
+  background: #143f3b;
+  color: white;
+  box-shadow: 0 5px 25px #143f3b33;
+  padding: 12px 18px;
+  z-index: 50;
+  font-size: 14px;
+}
