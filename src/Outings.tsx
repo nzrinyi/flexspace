@@ -18,6 +18,7 @@ type Session = (typeof facilities)[number] & {
   date: string;
   isCancelled: boolean;
   isPlayFree: boolean;
+  reservationRequired?: boolean;
   holidayWarning: string | null;
   holidayScheduleVerified: boolean;
   notes: string;
@@ -53,7 +54,12 @@ function Actions({ e }: { e: Session }) {
   const start = stamp(e.startIso),
     end = stamp(e.endIso),
     location = e.facilityName + ", " + e.address,
-    details = [e.notes, e.holidayWarning, e.sourceUrl]
+    details = [
+      e.reservationRequired && "Reservation required",
+      e.notes,
+      e.holidayWarning,
+      e.sourceUrl,
+    ]
       .filter(Boolean)
       .join("\n");
   const google = new URLSearchParams({
@@ -123,6 +129,7 @@ function Card({ e }: { e: Session }) {
         {[
           e.isCancelled && "Cancelled",
           e.isPlayFree && "Play Free",
+          e.reservationRequired && "Reservation required",
           /warm pool/i.test(e.title) && "Warm pool",
           e.holidayWarning,
           e.holidayScheduleVerified && "Holiday schedule verified",
@@ -408,11 +415,13 @@ export default function Outings({ back }: { back: () => void }) {
         {Object.values(health).some((x) => x.status === "error") && (
           <p>
             Red facilities failed to sync. Saved times may be outdated.{" "}
-            {Object.values(health).some((x) =>
-              x.errorMessage?.includes("HTTP 403"),
+            {facilities.some(
+              (f) =>
+                f.category === "swim" &&
+                health[f.facilityId]?.status === "error",
             ) && (
               <>
-                Ottawa blocked automatic updates.{" "}
+                City schedule unavailable.{" "}
                 <button onClick={() => open()}>Paste schedule</button>
               </>
             )}
@@ -530,6 +539,12 @@ export default function Outings({ back }: { back: () => void }) {
           </>
         )}
         <p>Drive estimates from 103 Prince Albert St · Ottawa local time</p>
+        <p>
+          Recreation schedules © City of Ottawa ·{" "}
+          <a href="https://github.com/ottrec/scraper">
+            OttRec data © Patrick Gaskin
+          </a>
+        </p>
         <dialog ref={modal}>
           <button
             style={{ float: "right" }}

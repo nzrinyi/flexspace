@@ -168,7 +168,7 @@ In GitHub Settings → Developer settings → Personal access tokens → Fine-gr
 
 ### City schedules and Quick Import
 
-Every run opens the city recreation homepage and facility pages in a shared Canadian English browser context. If the City denies requests, the source shows HTTP 403 and its previous events remain available. To update that facility manually, open Little Outings → Settings, configure the Actions token as above, choose the facility, paste a public schedule and select **Save and import**. Only paste public data. Workflow inputs may appear in Actions logs and published notes.
+Every run fetches [the OttRec JSON export](https://data.ottrec.ca/export/latest.json) once with Node. It expands dated and weekly rows for the next 21 Ottawa dates, preferring special schedules over regular schedules for each activity category. Official City pages remain the verification links. Exceptions and closure notices are free-form and matched on a best-effort basis. Failed downloads and empty results leave saved sessions intact. [OttRec](https://github.com/ottrec/scraper) compiled data and addresses © Patrick Gaskin. Facility information and schedules © City of Ottawa. To update that facility manually, open Little Outings → Settings, configure the Actions token as above, choose the facility, paste a public schedule and select **Save and import**. Only paste public data. Workflow inputs may appear in Actions logs and published notes.
 
 Use a dated HTML table, a tab-separated schedule with a date range heading, or individual rows like the examples below. Replace dates and times with published values in the next 21 days. Times use Ottawa local time.
 
@@ -177,7 +177,7 @@ Use a dated HTML table, a tab-separated schedule with a date range heading, or i
 2026-12-19 Public Swim 11:00–12:30 Cancelled
 ```
 
-Quick Import accepts up to 40,000 characters. It runs alongside the automated scrape. It adds or updates matching IDs without deleting other events. Mark cancellations explicitly. Only St-Laurent Complex accepts skating. Check the facility status and the source link after importing.
+Quick Import accepts up to 40,000 characters. It runs alongside the automated scrape. It adds or updates matching IDs without deleting other events. Imported sessions override matching IDs on later runs. Mark cancellations explicitly. Only St-Laurent Complex accepts skating. Check the facility status and the source link after importing.
 
 ### Library programs
 

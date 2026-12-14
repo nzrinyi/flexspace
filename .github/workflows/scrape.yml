@@ -28,4 +28,11 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: node inspect.js
+      - run: npm test
+      - run: google-chrome --version
+      - run: npm start
+        env:
+          IMPORT_ID: ${{ inputs.facility }}
+          IMPORT_TEXT: ${{ inputs.schedule }}
+          CHROMIUM_PATH: /usr/bin/google-chrome
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

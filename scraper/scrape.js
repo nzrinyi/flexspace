@@ -1,6 +1,10 @@
 import { centralSchedule } from "./parsers/starr.js";
-import { launch, context } from "./browser.js";
-import { recreation, quickImport, blocked } from "./parsers/ottawaRecParser.js";
+import { launch } from "./browser.js";
+import {
+  recreation,
+  quickImport,
+  fetchOttRec,
+} from "./parsers/ottawaRecParser.js";
 import { library } from "./parsers/oplLibraryParser.js";
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -16,19 +20,14 @@ const db = dry
       }),
     );
 const today = DateTime.now().setZone("America/Toronto").startOf("day");
-const browser = await launch();
-const city = await context(browser);
+let browser, exportPromise;
 let libraryResults,
   successes = 0;
 try {
-  for (const f of [...facilities].sort(
-    (a, b) =>
-      Number(b.category === "gymnastics") - Number(a.category === "gymnastics"),
-  )) {
+  for (const f of facilities) {
     const status = db?.collection("sync_status").doc(f.facilityId);
     const lastAttempt = new Date().toISOString();
-    const page =
-      f.category === "swim" ? await city.newPage() : await browser.newPage();
+    let page, sourceError;
     let warning = null,
       events;
     const importing =
@@ -36,16 +35,27 @@ try {
       process.env.IMPORT_TEXT &&
       f.category === "swim";
     try {
+      if (f.category !== "swim") {
+        browser ??= await launch();
+        page = await browser.newPage();
+      }
       if (f.category === "library") {
         libraryResults ??= library(page, today);
         events = (await libraryResults).get(f.facilityId);
       } else if (f.category === "swim") {
         try {
-          events = await recreation(page, f, today);
+          exportPromise ??= fetchOttRec();
+          events = recreation(await exportPromise, f, today);
+          if (!events.size)
+            throw Error(
+              "OttRec returned no matching sessions. Saved schedule retained.",
+            );
         } catch (e) {
-          if (!importing) throw e;
-          warning =
-            e.message === blocked ? blocked : "City schedule unavailable";
+          sourceError = e.message.startsWith("OttRec")
+            ? e.message
+            : "OttRec export unavailable. Saved schedule retained.";
+          if (!importing) throw Error(sourceError);
+          warning = sourceError;
         }
         if (importing) {
           const manual = quickImport(process.env.IMPORT_TEXT, f, today);
@@ -117,6 +127,7 @@ try {
       for (const doc of old.docs)
         if (
           !importing &&
+          !doc.data().imported &&
           f.category !== "library" &&
           doc.data().date >= today.toISODate() &&
           !events.has(doc.id) &&
@@ -124,14 +135,24 @@ try {
         )
           batch.delete(doc.ref);
       const now = new Date().toISOString();
-      for (const [id, e] of events)
-        batch.set(collection.doc(id), { ...e, lastScrapedAt: now });
+      const overrides = new Map(
+        old.docs
+          .filter((doc) => doc.data().imported)
+          .map((doc) => [doc.id, doc.data()]),
+      );
+      for (const [id, e] of events) {
+        const value = e.imported ? e : (overrides.get(id) ?? e);
+        batch.set(collection.doc(id), { ...value, lastScrapedAt: now });
+      }
       batch.set(status, {
         lastAttempt,
         lastSuccess: now,
         eventCount: events.size,
-        status:
-          warning || [...events.values()].some((e) => e.holidayWarning)
+        status: sourceError
+          ? "error"
+          : warning ||
+              (f.category !== "swim" &&
+                [...events.values()].some((e) => e.holidayWarning))
             ? "warning"
             : "ok",
         errorMessage: warning,
@@ -149,7 +170,7 @@ try {
         : (e.message.match(/net::ERR_[A-Z_]+/)?.[0] ??
           (e.code === 7
             ? "Firestore permission denied"
-            : e.message === blocked ||
+            : e.message.startsWith("OttRec") ||
                 e.message.startsWith("HTTP ") ||
                 e.message.startsWith("No valid")
               ? e.message
@@ -167,11 +188,11 @@ try {
         });
       }
     } finally {
-      await page.close();
+      await page?.close();
     }
   }
 } finally {
-  await browser.close();
+  await browser?.close();
 }
 
 if (!successes) process.exitCode = 1;
