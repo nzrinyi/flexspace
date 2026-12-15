@@ -13,7 +13,9 @@ export default defineConfig({
       writeBundle({ dir }) {
         const out = dir || "dist";
         const assets = readdirSync(join(out, "assets")).filter(
-          (name) => /\.(css|js)$/.test(name) && !name.startsWith("FlowBudget-"),
+          (name) =>
+            /\.(css|js)$/.test(name) &&
+            !/^(FlowBudget|ForecastTracker)-/.test(name),
         );
         const files = [
           "/manifest.webmanifest",

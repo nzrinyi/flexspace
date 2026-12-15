@@ -1,0 +1,350 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  collection,
+  doc,
+  getDocs,
+  getDocFromServer,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+} from "firebase/firestore";
+import {
+  ArrowLeft,
+  RefreshCw,
+  CloudSun,
+  TriangleAlert,
+  Settings,
+  ChartSpline,
+  Trophy,
+  CalendarDays,
+} from "lucide-react";
+import { db } from "../firebase";
+import { Compare, Drift, Scoreboard } from "./Views";
+import {
+  ids,
+  sources,
+  dateKey,
+  stamp,
+  stats,
+  fmt,
+  label,
+  type Actual,
+  type Snapshot,
+  type Sync,
+} from "./analysis";
+import "./tracker.css";
+const tabs = ["7-day outlook", "Forecast drift", "Accuracy"];
+const icons = [CalendarDays, ChartSpline, Trophy];
+const syncDoc = doc(db, "weather_sync_status", "latest");
+const snapshots = collection(db, "weather_snapshots");
+function relative(t: string | undefined, now: number) {
+  if (!t) return "Awaiting first sync";
+  const m = Math.floor((now - Date.parse(t)) / 60000);
+  return (
+    "Last synced " +
+    (m < 1
+      ? "just now"
+      : m < 60
+        ? m + " min ago"
+        : m < 1440
+          ? Math.floor(m / 60) + " h ago"
+          : Math.floor(m / 1440) + " d ago")
+  );
+}
+export default function ForecastTracker({ back }: { back: () => void }) {
+  const [now, tick] = useState(Date.now),
+    [tab, select] = useState(0),
+    [date, pick] = useState(() => dateKey(Date.now()));
+  const [latest, setLatest] = useState<Snapshot | null>(),
+    [sync, status] = useState<Sync>(),
+    [history, store] = useState<Snapshot[]>(),
+    [actuals, observed] = useState<Actual[]>([]),
+    [busy, setBusy] = useState(false),
+    [message, say] = useState(""),
+    [error, fail] = useState("");
+  const modal = useRef<HTMLDialogElement>(null);
+  const today = dateKey(now);
+  useEffect(() => {
+    const old = document.title;
+    document.title = "Ottawa Forecast Tracker";
+    const clock = setInterval(() => tick(Date.now()), 30000);
+    const stop = onSnapshot(
+      syncDoc,
+      (s) => status(s.data() as Sync),
+      () => fail("Unable to read provider status."),
+    );
+    const stopLatest = onSnapshot(
+      query(snapshots, orderBy("capturedAt", "desc"), limit(1)),
+      (s) => setLatest(s.docs.length ? (s.docs[0].data() as Snapshot) : null),
+      () =>
+        fail(
+          "Unable to load forecasts. Check connectivity and Firestore access.",
+        ),
+    );
+    return () => {
+      clearInterval(clock);
+      stop();
+      stopLatest();
+      document.title = old;
+    };
+  }, []);
+  const needsHistory = tab !== 0;
+  useEffect(() => {
+    if (!needsHistory) return;
+    let current = true;
+    Promise.all([
+      getDocs(query(snapshots, orderBy("capturedAt"))),
+      getDocs(query(collection(db, "weather_actuals"), orderBy("date"))),
+    ])
+      .then(([s, a]) => {
+        if (!current) return;
+        store(s.docs.map((x) => x.data() as Snapshot));
+        observed(a.docs.map((x) => x.data() as Actual));
+      })
+      .catch(() => fail("Unable to load forecast history."));
+    return () => {
+      current = false;
+    };
+  }, [needsHistory, latest?.snapshotId, sync?.lastAttempt]);
+  async function refresh() {
+    const repo = localStorage.outingRepo || "nzrinyi/flexspace",
+      token = localStorage.outingToken;
+    if (!token) {
+      modal.current?.showModal();
+      return;
+    }
+    setBusy(true);
+    say("Requesting a new forecast…");
+    try {
+      const r = await fetch(
+        "https://api.github.com/repos/" +
+          repo +
+          "/actions/workflows/weather-collect.yml/dispatches",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ ref: "main" }),
+        },
+      );
+      if (!r.ok) {
+        say("GitHub declined the request (" + r.status + "). Check settings.");
+        return;
+      }
+      say("Collecting forecasts…");
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 8000));
+        const result = (await getDocFromServer(syncDoc)).data() as
+          Sync | undefined;
+        if (result?.lastAttempt && result.lastAttempt !== sync?.lastAttempt) {
+          say(
+            result.lastSyncedAt === result.lastAttempt
+              ? "New snapshot saved."
+              : "No forecasts returned. Previous snapshot retained.",
+          );
+          return;
+        }
+      }
+      say("Still waiting. Check GitHub Actions for progress.");
+    } catch {
+      say("Refresh unavailable. Check your connection.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const day = latest?.days[today] || {},
+    count = Object.values(sync?.providers || {}).filter(
+      (p) => p.status === "ok",
+    ).length;
+  const alerts =
+    latest?.alerts.filter((a) => !a.expires || Date.parse(a.expires) > now) ||
+    [];
+  return (
+    <main className="wt">
+      <div className="wt-shell">
+        <div className="wt-top">
+          <button onClick={back}>
+            <ArrowLeft size={16} />
+            Flex Space
+          </button>
+          <small>{relative(sync?.lastSyncedAt, now)}</small>
+          <button
+            title="Refresh settings"
+            aria-label="Refresh settings"
+            onClick={() => modal.current?.showModal()}
+          >
+            <Settings size={18} />
+          </button>
+          <button disabled={busy} className="wt-refresh" onClick={refresh}>
+            <RefreshCw size={16} className={busy ? "wt-spin" : ""} />
+            Refresh
+          </button>
+        </div>
+        <header>
+          <div>
+            <span className="wt-kicker">{label(today)} · Ottawa, ON</span>
+            <h1>Ottawa Forecast Tracker</h1>
+            <span>
+              {latest
+                ? stamp(latest.capturedAt) +
+                  " · " +
+                  latest.runSlot +
+                  " snapshot"
+                : "Ottawa local time"}{" "}
+              · {count} sources reporting
+            </span>
+          </div>
+          <div className="wt-today">
+            <CloudSun size={46} />
+            <div>
+              <small>Today’s average high / low</small>
+              <b>
+                {fmt(stats(day, "highC").avg)} / {fmt(stats(day, "lowC").avg)}
+              </b>
+            </div>
+          </div>
+        </header>
+        {alerts.map((a, i) => (
+          <a
+            key={i}
+            className="wt-alert"
+            href={a.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <TriangleAlert />
+            <div>
+              <b>{a.title}</b>
+              <small>
+                Environment Canada
+                {a.expires ? " · Until " + stamp(a.expires) : ""} · View
+                bulletin ↗
+              </small>
+            </div>
+          </a>
+        ))}
+        <div className="wt-health">
+          {ids.map((id) => {
+            const p = sync?.providers[id];
+            return (
+              <span
+                key={id}
+                className={p?.status}
+                title={p?.errorMessage || sources[id]}
+              >
+                {sources[id]} ·{" "}
+                {p?.status === "ok" ? p.count + "d" : p?.status || "pending"}
+              </span>
+            );
+          })}
+        </div>
+        {ids
+          .filter((id) => sync?.providers[id]?.status === "error")
+          .map((id) => (
+            <p key={id}>
+              {sources[id]} · {sync?.providers[id]?.errorMessage}
+              {id === "ec_official" && " · Official alerts may be out of date."}
+            </p>
+          ))}
+        {(message || error) && <p role="status">{error || message}</p>}
+        <nav>
+          {tabs.map((name, i) => {
+            const Icon = icons[i];
+            return (
+              <button
+                key={name}
+                aria-pressed={tab === i}
+                onClick={() => select(i)}
+              >
+                <Icon size={17} />
+                {name}
+              </button>
+            );
+          })}
+        </nav>
+        {!latest ? (
+          <div className="wt-panel">
+            {latest === undefined && !error
+              ? "Loading forecasts…"
+              : "Waiting for the first forecast. Refresh to request a snapshot."}
+          </div>
+        ) : tab === 0 ? (
+          <Compare
+            latest={latest}
+            today={today}
+            drift={(d) => {
+              pick(d);
+              select(1);
+            }}
+          />
+        ) : !history ? (
+          <div className="wt-panel">Loading history…</div>
+        ) : tab === 1 ? (
+          <Drift
+            history={history}
+            actuals={actuals}
+            today={today}
+            date={date}
+            pick={pick}
+          />
+        ) : (
+          <Scoreboard history={history} actuals={actuals} today={today} />
+        )}
+        <footer>
+          Ottawa local time · Environment and Climate Change Canada ·{" "}
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+            Open-Meteo
+          </a>
+        </footer>
+        <dialog ref={modal}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const data = new FormData(e.currentTarget);
+              localStorage.outingRepo = String(data.get("repo")).trim();
+              localStorage.outingToken = String(data.get("token")).trim();
+              modal.current?.close();
+              if (localStorage.outingToken) void refresh();
+            }}
+          >
+            <h2>Refresh settings</h2>
+            <p>
+              Scheduled forecasts run automatically. To request a new snapshot,
+              use a GitHub token with Actions write access. Settings are shared
+              with Little Outings and stored unencrypted in this browser. Use a
+              trusted device.
+            </p>
+            <label>
+              Repository
+              <input
+                name="repo"
+                required
+                pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+"
+                defaultValue={localStorage.outingRepo || "nzrinyi/flexspace"}
+              />
+            </label>
+            <label>
+              GitHub token
+              <input
+                type="password"
+                name="token"
+                defaultValue={localStorage.outingToken}
+              />
+            </label>
+            <div className="wt-line">
+              <button type="button" onClick={() => modal.current?.close()}>
+                Cancel
+              </button>
+              <button className="wt-refresh" disabled={busy}>
+                Save & refresh
+              </button>
+            </div>
+          </form>
+        </dialog>
+      </div>
+    </main>
+  );
+}

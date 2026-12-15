@@ -1,4 +1,7 @@
     // BEGIN FLOWBUDGET CLOUD
+    match /weather_snapshots/{snapshotId} { allow read: if true; }
+    match /weather_actuals/{date} { allow read: if true; }
+    match /weather_sync_status/{id} { allow read: if true; }
     match /events/{eventId} { allow read: if true; }
     match /sync_status/{sourceId} { allow read: if true; }
     function fbSignedIn() { return request.auth != null; }

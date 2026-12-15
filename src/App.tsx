@@ -49,6 +49,7 @@ import { ComparisonTable as EnhancedComparisonTable } from "./components/Compari
 import { PaymentCalculator as EnhancedPaymentCalculator } from "./components/PaymentCalculator";
 import { TestDriveDiary as EnhancedTestDriveDiary } from "./components/TestDriveDiary";
 import { lazy, Suspense } from "react";
+const ForecastTracker = lazy(() => import("./weather/ForecastTracker"));
 const Outings = lazy(() => import("./Outings"));
 const FlowBudget = lazy(() => import("./budget/FlowBudget"));
 import {
@@ -155,7 +156,8 @@ type AppSection =
   | "deals"
   | "diary"
   | "decision";
-type WorkspaceApp = "CarMatch" | "FlowBudget" | "Outings" | "AppSelection";
+type WorkspaceApp =
+  "CarMatch" | "FlowBudget" | "Outings" | "Weather" | "AppSelection";
 
 const sectionLabels: Record<AppSection, string> = {
   dashboard: "Home",
@@ -244,19 +246,26 @@ function App() {
   const requestedBudget =
     new URLSearchParams(window.location.search).get("app") === "budget";
   const activeWorkspaceApp: WorkspaceApp =
-    new URLSearchParams(location.search).get("app") === "outings"
-      ? "Outings"
-      : requestedBudget
-        ? "FlowBudget"
-        : ["CarMatch", "FlowBudget", "Outings", "AppSelection"].includes(
-              workspaceApp,
-            )
-          ? workspaceApp
-          : "AppSelection";
+    new URLSearchParams(location.search).get("app") === "weather"
+      ? "Weather"
+      : new URLSearchParams(location.search).get("app") === "outings"
+        ? "Outings"
+        : requestedBudget
+          ? "FlowBudget"
+          : [
+                "CarMatch",
+                "FlowBudget",
+                "Outings",
+                "Weather",
+                "AppSelection",
+              ].includes(workspaceApp)
+            ? workspaceApp
+            : "AppSelection";
   function setActiveWorkspaceApp(app: WorkspaceApp) {
     const url = new URL(window.location.href);
     if (app === "FlowBudget") url.searchParams.set("app", "budget");
     else if (app === "Outings") url.searchParams.set("app", "outings");
+    else if (app === "Weather") url.searchParams.set("app", "weather");
     else url.searchParams.delete("app");
     window.history.replaceState({}, "", url.pathname + url.search);
     saveWorkspaceApp(app);
@@ -279,6 +288,12 @@ function App() {
       });
   }, [authLoading, user, authAttempt, activeWorkspaceApp]);
 
+  if (activeWorkspaceApp === "Weather")
+    return (
+      <Suspense fallback="Opening forecast…">
+        <ForecastTracker back={() => setActiveWorkspaceApp("AppSelection")} />
+      </Suspense>
+    );
   if (activeWorkspaceApp === "Outings")
     return (
       <Suspense fallback="Opening Little Outings…">
@@ -377,6 +392,14 @@ function AppSelectionPage({
             <strong>Little Outings</strong>
             <span>Find toddler swims and gymnastics drop-ins in Ottawa.</span>
             <small>Open Little Outings</small>
+          </button>
+          <button type="button" onClick={() => onSelectApp("Weather")}>
+            <strong>Ottawa Forecast Tracker</strong>
+            <span>
+              Compare seven-day forecasts, track changes and see which models
+              are most accurate.
+            </span>
+            <small>Open Forecast Tracker</small>
           </button>
         </div>
       </section>

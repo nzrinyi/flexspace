@@ -1,0 +1,410 @@
+.wt {
+  background: #faf8f2;
+  color: #193f46;
+  min-height: 100dvh;
+  font: 15px/1.5 system-ui;
+  padding: 16px clamp(12px, 3vw, 44px) 48px;
+  --sea: #145951;
+  --line: #dee6df;
+}
+.wt-shell {
+  max-width: 1320px;
+  margin: auto;
+}
+.wt button,
+.wt select,
+.wt input {
+  border: 1px solid var(--line);
+  background: white;
+  color: inherit;
+  font: 600 14px system-ui;
+  border-radius: 14px;
+  min-height: 44px;
+  padding: 10px 15px;
+}
+.wt button,
+.wt-top,
+.wt-line,
+.wt-strip,
+.wt nav,
+.wt-health,
+.wt-alert,
+.wt-today,
+.wt-legend,
+.wt-actual {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wt button {
+  justify-content: center;
+  cursor: pointer;
+}
+.wt button:hover {
+  border-color: var(--sea);
+}
+.wt button[aria-pressed="true"],
+.wt .wt-refresh {
+  background: var(--sea);
+  color: white;
+}
+.wt-top small {
+  margin-left: auto;
+}
+.wt header {
+  margin: 16px 0;
+  background:
+    radial-gradient(circle at 91% 125%, #ffcd70 0 13%, transparent 13.2%),
+    linear-gradient(120deg, #daf2e7, #c2e5e9);
+  border-radius: 28px;
+  padding: clamp(20px, 3vw, 42px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.wt-kicker {
+  font-weight: 750;
+  letter-spacing: 2px;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+.wt h1,
+.wt h2 {
+  font: 700 clamp(32px, 4.2vw, 58px)/1.06 Georgia;
+  letter-spacing: -0.04em;
+  margin: 10px 0 14px;
+}
+.wt h2 {
+  font-size: clamp(24px, 3vw, 32px);
+  margin: 0;
+}
+.wt h3 {
+  margin: 24px 0 10px;
+}
+.wt-today {
+  background: #ffffffcf;
+  border-radius: 20px;
+  padding: 17px 22px;
+  gap: 16px;
+}
+.wt-today b {
+  display: block;
+  font-size: 26px;
+}
+.wt-alert {
+  background: #ffead4;
+  border: 1px solid #f7c58b;
+  border-radius: 16px;
+  color: #843e1c;
+  padding: 15px 20px;
+  text-decoration: none;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+.wt-alert small,
+.wt td small,
+.wt th small {
+  display: block;
+}
+.wt-health,
+.wt-line,
+.wt-legend,
+.wt-actual {
+  flex-wrap: wrap;
+}
+.wt-health {
+  margin: 16px 0 24px;
+  gap: 6px;
+}
+.wt-health span,
+.wt-legend span {
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #ecece6;
+  color: #546360;
+  font-weight: 600;
+}
+.wt-health .ok {
+  background: #e0f2e5;
+  color: #216644;
+}
+.wt-health .error,
+.wt em {
+  background: #ffe4d7;
+  color: #963519;
+}
+.wt nav {
+  margin-bottom: 12px;
+}
+.wt-panel,
+.wt dialog {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: clamp(14px, 2vw, 28px);
+  box-shadow: 0 6px 25px #123f4506;
+}
+.wt p,
+.wt footer {
+  color: #526966;
+  font-size: 14px;
+}
+.wt footer {
+  margin-top: 20px;
+  font-size: 12px;
+}
+.wt footer a {
+  color: inherit;
+}
+.wt-scroll,
+.wt-strip {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+.wt-scroll {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.wt table {
+  border-spacing: 0;
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.wt td,
+.wt th {
+  vertical-align: top;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+  min-width: 138px;
+}
+.wt td + td,
+.wt th + th {
+  border-left: 1px solid #f1f3f1;
+}
+.wt thead th {
+  background: #eff5f2;
+  font-size: 13px;
+}
+.wt tr:last-child td,
+.wt tbody tr:last-child th {
+  border-bottom: none;
+}
+.wt th:first-child {
+  position: sticky;
+  left: 0;
+  background: #f6f9f7;
+  min-width: 80px;
+  box-shadow: 1px 0 var(--line);
+  z-index: 1;
+}
+.wt th button {
+  background: none;
+  border: 0;
+  display: grid;
+  text-align: left;
+  justify-content: start;
+  padding: 0;
+  gap: 4px;
+  color: var(--sea);
+}
+.wt th button:hover {
+  text-decoration: underline;
+}
+.wt td strong {
+  display: block;
+  font-size: 19px;
+  white-space: nowrap;
+}
+.wt td strong span {
+  color: #537389;
+}
+.wt td small,
+.wt td details,
+.wt-amounts {
+  font-size: 13px;
+  color: #526966;
+  margin-top: 4px;
+}
+.wt td details {
+  max-width: 245px;
+  white-space: pre-line;
+}
+.wt summary {
+  cursor: pointer;
+}
+.wt-mean {
+  background: #edf8f3;
+}
+.wt em {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font: 650 11px system-ui;
+  border-radius: 7px;
+  padding: 4px 6px;
+  margin-top: 7px;
+}
+.wt-amounts span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  margin-top: 3px;
+}
+.wt-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.wt-line,
+.wt-actual {
+  justify-content: space-between;
+}
+.wt-strip {
+  margin: 14px 0;
+  gap: 5px;
+}
+.wt-strip button {
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 9px 12px;
+}
+.wt-chart {
+  width: 100%;
+  max-height: 380px;
+  display: block;
+  touch-action: pan-y;
+  cursor: crosshair;
+  background: #f9fbfa;
+  border-radius: 14px;
+}
+.wt-chart text {
+  font: 14px system-ui;
+  fill: #496662;
+}
+.wt .wt-slider {
+  accent-color: var(--sea);
+  width: 100%;
+  padding: 0;
+}
+.wt-legend {
+  margin-top: 12px;
+}
+.wt-legend span {
+  background: #f4f6f5;
+}
+.wt-actual {
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+.wt .wt-empty {
+  padding: 30px 20px;
+  text-align: center;
+  border-radius: 12px;
+  background: #f4f8f6;
+}
+.wt dialog {
+  color: inherit;
+  width: min(460px, 95vw);
+}
+.wt dialog::backdrop {
+  background: #10273477;
+}
+.wt label input {
+  display: block;
+  width: 100%;
+  margin: 5px 0 16px;
+}
+.wt-spin {
+  animation: wt-rotate 1.2s linear infinite;
+}
+@keyframes wt-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 680px) {
+  .wt {
+    padding-top: 8px;
+  }
+  .wt-top,
+  .wt nav {
+    gap: 4px;
+  }
+  .wt-top button,
+  .wt nav button {
+    padding: 8px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .wt-top small {
+    font-size: 11px;
+    text-align: right;
+    margin-right: 4px;
+  }
+  .wt nav button {
+    flex: 1;
+    flex-direction: column;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .wt header {
+    margin-top: 8px;
+    gap: 12px;
+    border-radius: 18px;
+  }
+  .wt header > div > span:last-child {
+    font-size: 12px;
+  }
+  .wt-today {
+    padding: 10px 16px;
+    width: 100%;
+  }
+  .wt-today b {
+    font-size: 21px;
+  }
+  .wt-health {
+    margin: 12px 0;
+  }
+  .wt-health span {
+    font-size: 11px;
+    padding: 5px 7px;
+  }
+  .wt td,
+  .wt th {
+    padding: 10px;
+    min-width: 120px;
+  }
+  .wt th:first-child {
+    min-width: 60px;
+  }
+  .wt td strong {
+    font-size: 16px;
+  }
+  .wt .wt-panel {
+    padding: 14px 10px;
+  }
+  .wt input,
+  .wt select {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .wt-chart text {
+    font-size: 22px;
+  }
+  .wt .wt-alert {
+    font-size: 14px;
+    padding: 12px;
+  }
+  .wt .wt-alert svg {
+    flex-shrink: 0;
+  }
+}

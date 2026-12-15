@@ -64,7 +64,7 @@ export async function official(now) {
 export async function actuals(today) {
   const missing = new Set([1, 2, 3].map((i) => shift(today, -i))),
     records = [];
-  for (const station of ["6106000", "6105976"]) {
+  for (const station of ["6106000", "6106001", "6105976"]) {
     try {
       const data = await json(
         root +
@@ -83,7 +83,7 @@ export async function actuals(today) {
           continue;
         records.push({
           date,
-          source: station === "6106000" ? "YOW" : "Ottawa CDA",
+          source: station === "6105976" ? "Ottawa CDA" : "YOW",station,
           highC: p.MAX_TEMPERATURE,
           lowC: p.MIN_TEMPERATURE,
           precipMm: num(p.TOTAL_PRECIPITATION),
