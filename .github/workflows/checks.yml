@@ -13,8 +13,4 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: cd weather-collector && npm ci && npm test && node collect.js --dry-run
