@@ -1,7 +1,14 @@
 import { comparisonDay, weeklyWatch } from "./watch";
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useRef,
+  useLayoutEffect,
+} from "react";
 import {
   CloudRain,
+  X,
   Sun,
   Snowflake,
   ChartNoAxesCombined,
@@ -30,7 +37,11 @@ export const WeatherFormat = createContext(weatherFormatter());
 function Dot({ id }: { id: string }) {
   return <i className="wt-dot" style={{ background: colors[id] }} />;
 }
-function Amounts({ f }: { f: Forecast }) {
+function Amounts({
+  f,
+}: {
+  f: Pick<Forecast, "precipMm" | "precipProb" | "snowCm">;
+}) {
   const fmt = useContext(WeatherFormat);
   return (
     <div className="wt-amounts">
@@ -60,7 +71,158 @@ function Consensus({ day }: { day: Day }) {
       <small>
         Low {fmt(lo.low)} to {fmt(lo.high)}
       </small>
+      <Amounts
+        f={{
+          precipProb: stats(day, "precipProb").avg,
+          precipMm: stats(day, "precipMm").avg,
+          snowCm: stats(day, "snowCm").avg,
+        }}
+      />
     </>
+  );
+}
+// Horizontal overflow makes the scroller the sticky containing block. Move the
+// original header vertically so it always shares the table's column widths.
+function usePinnedHeader() {
+  const ref = useRef<HTMLTableElement>(null);
+  useLayoutEffect(() => {
+    const table = ref.current!,
+      head = table.tHead!;
+    const pin = () => {
+      const { top, height } = table.getBoundingClientRect();
+      const offset = Math.max(0, Math.min(-top, height - head.offsetHeight));
+      head.style.transform = `translateY(${offset}px)`;
+    };
+    const observer = new ResizeObserver(pin);
+    observer.observe(table);
+    observer.observe(document.body);
+    window.addEventListener("scroll", pin, { passive: true });
+    window.addEventListener("resize", pin);
+    pin();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", pin);
+      window.removeEventListener("resize", pin);
+    };
+  }, []);
+  return ref;
+}
+
+type Selection = { date: string; id?: string };
+const readings = [
+  ["highC", "High", "°C"],
+  ["lowC", "Low", "°C"],
+  ["precipProb", "Precip. chance", "%"],
+  ["precipMm", "Total precip.", " mm"],
+  ["snowCm", "Snowfall", " cm"],
+] as const;
+function ForecastDetails({
+  selection,
+  latest,
+  close,
+  drift,
+}: {
+  selection: Selection;
+  latest: Snapshot;
+  close: () => void;
+  drift: (date: string) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const fmt = useContext(WeatherFormat);
+  const { date, id } = selection;
+  const day = comparisonDay(latest, date);
+  const f = id ? latest.days[date]?.[id] : undefined;
+  const flags = id && f && day[id] ? outliers(day, f) : [];
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      className="wt-detail"
+      ref={ref}
+      aria-labelledby="wt-detail-title"
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div>
+        <div className="wt-line">
+          <div>
+            <small>{label(date)} · Ottawa</small>
+            <h2 id="wt-detail-title">
+              {id ? (
+                <>
+                  <Dot id={id} />
+                  {sources[id]}
+                </>
+              ) : (
+                "Consensus & spread"
+              )}
+            </h2>
+          </div>
+          <button aria-label="Close details" onClick={close}>
+            <X size={18} />
+          </button>
+        </div>
+        {f?.condition && <p>{f.condition}</p>}
+        {id && !f && <p>This source has no forecast for this date.</p>}
+        {f && id && !day[id] && (
+          <p>Partial day · excluded from consensus and outlier checks.</p>
+        )}
+        {f?.carriedForward && (
+          <p>Precipitation totals include an earlier forecast.</p>
+        )}
+        {f?.highFromMorningSnapshot && (
+          <p>The high comes from an earlier forecast.</p>
+        )}
+        {!!flags.length && <em>Outlier · {flags.join(", ")}</em>}
+        <div className="wt-reading">
+          <span>Measure</span>
+          <span>{id ? "Forecast" : "Average"}</span>
+          <span>{id ? "Average" : "Range"}</span>
+        </div>
+        {readings.map(([key, name, unit]) => {
+          const s = stats(day, key);
+          const count = Object.values(day).filter((x) => finite(x[key])).length;
+          return (
+            <div key={key} className="wt-reading">
+              <span>
+                {name}
+                <small>
+                  {count} {count === 1 ? "source" : "sources"}
+                </small>
+              </span>
+              <b>{fmt(id ? f?.[key] : s.avg, unit)}</b>
+              <span>
+                {id
+                  ? fmt(s.avg, unit)
+                  : count
+                    ? fmt(s.low, "") + " to " + fmt(s.high, unit)
+                    : "—"}
+              </span>
+            </div>
+          );
+        })}
+        {f?.summary && <p className="wt-bulletin">{f.summary}</p>}
+        <p>
+          Averages use the sources reporting each measure. Missing values appear
+          as dashes.
+        </p>
+        <small>Snapshot · {stamp(latest.capturedAt)}</small>
+        <button
+          className="wt-refresh"
+          onClick={() => {
+            close();
+            drift(date);
+          }}
+        >
+          <ChartNoAxesCombined size={17} /> View forecast drift
+        </button>
+      </div>
+    </dialog>
   );
 }
 export function Compare({
@@ -73,6 +235,16 @@ export function Compare({
   drift: (date: string) => void;
 }) {
   const fmt = useContext(WeatherFormat);
+  const table = usePinnedHeader();
+  const [selection, select] = useState<Selection | null>(null);
+  const trigger = (date: string, id?: string) => (
+    <button
+      className="wt-cell"
+      aria-haspopup="dialog"
+      aria-label={`${id ? sources[id] : "Consensus"} details for ${label(date)}`}
+      onClick={() => select({ date, id })}
+    />
+  );
   const watch = weeklyWatch(latest, today, fmt);
   const active = ids.filter((id) =>
     Object.values(latest.days).some((d) => d[id]),
@@ -104,10 +276,10 @@ export function Compare({
       <h2>7-day comparison</h2>
       <p>
         High / low in °C · Precipitation chance and total · Snow depth forecast.
-        Select a date to explore its history.
+        Tap a forecast for details or a date for its history.
       </p>
       <div className="wt-scroll">
-        <table>
+        <table className="wt-compare" ref={table}>
           <thead>
             <tr>
               <th>Ottawa</th>
@@ -134,14 +306,16 @@ export function Compare({
                     </button>
                   </th>
                   <td className="wt-mean">
+                    {trigger(date)}
                     {Object.keys(day).length ? <Consensus day={day} /> : "—"}
                   </td>
                   {active.map((id) => {
                     const f = latest.days[date]?.[id];
-                    if (!f) return <td key={id}>—</td>;
+                    if (!f) return <td key={id}>{trigger(date, id)}—</td>;
                     const flags = day[id] ? outliers(day, f) : [];
                     return (
                       <td key={id}>
+                        {trigger(date, id)}
                         <strong>
                           {id === "ec_official" &&
                           i === 0 &&
@@ -163,14 +337,7 @@ export function Compare({
                             {f.carriedForward ? " · earlier totals" : ""}
                           </small>
                         )}
-                        {f.summary ? (
-                          <details>
-                            <summary>{f.condition || "Forecast"}</summary>
-                            {f.summary}
-                          </details>
-                        ) : (
-                          <small>{f.condition}</small>
-                        )}
+                        <small>{f.condition}</small>
                         <Amounts f={f} />
                         {!!flags.length && (
                           <em>
@@ -187,6 +354,14 @@ export function Compare({
           </tbody>
         </table>
       </div>
+      {selection && (
+        <ForecastDetails
+          selection={selection}
+          latest={latest}
+          close={() => select(null)}
+          drift={drift}
+        />
+      )}
       <p>
         Outliers differ from the median by at least 3°C or disagree on
         measurable precipitation or snow. Dashes indicate missing forecasts.
