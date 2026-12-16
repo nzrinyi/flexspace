@@ -1,6 +1,8 @@
+import { comparisonDay, weeklyWatch } from "./watch";
 import { useState } from "react";
 import {
   CloudRain,
+  Sun,
   Snowflake,
   ChartNoAxesCombined,
   TriangleAlert,
@@ -67,11 +69,34 @@ export function Compare({
   today: string;
   drift: (date: string) => void;
 }) {
+  const watch = weeklyWatch(latest, today);
   const active = ids.filter((id) =>
     Object.values(latest.days).some((d) => d[id]),
   );
   return (
     <section className="wt-panel">
+      <aside className={"wt-watch " + watch.notes[0].kind}>
+        <div>
+          <h2>Consensus Storm / Freeze Watch</h2>
+          <span>{watch.agreement}</span>
+        </div>
+        {watch.notes.map(({ kind, text }) => {
+          const Icon =
+            kind === "freeze"
+              ? TriangleAlert
+              : kind === "cold" || kind === "snow"
+                ? Snowflake
+                : kind === "split"
+                  ? ChartNoAxesCombined
+                  : Sun;
+          return (
+            <p key={kind}>
+              <Icon size={18} aria-hidden />
+              {text}
+            </p>
+          );
+        })}
+      </aside>
       <h2>7-day comparison</h2>
       <p>
         High / low in °C · Precipitation chance and total · Snow depth forecast.
@@ -94,7 +119,7 @@ export function Compare({
           <tbody>
             {Array.from({ length: 7 }, (_, i) => {
               const date = shift(today, i),
-                day = latest.days[date] || {};
+                day = comparisonDay(latest, date);
               return (
                 <tr key={date}>
                   <th>
@@ -108,14 +133,32 @@ export function Compare({
                     {Object.keys(day).length ? <Consensus day={day} /> : "—"}
                   </td>
                   {active.map((id) => {
-                    const f = day[id];
+                    const f = latest.days[date]?.[id];
                     if (!f) return <td key={id}>—</td>;
-                    const flags = outliers(day, f);
+                    const flags = day[id] ? outliers(day, f) : [];
                     return (
                       <td key={id}>
                         <strong>
-                          {fmt(f.highC)} <span>/ {fmt(f.lowC)}</span>
+                          {id === "ec_official" &&
+                          i === 0 &&
+                          f.highC == null &&
+                          finite(f.lowC) ? (
+                            "Tonight: " + fmt(f.lowC)
+                          ) : (
+                            <>
+                              {fmt(f.highC)} <span>/ {fmt(f.lowC)}</span>
+                            </>
+                          )}
                         </strong>
+                        {f.highFromMorningSnapshot && (
+                          <small>High from earlier forecast</small>
+                        )}
+                        {!day[id] && (
+                          <small>
+                            Partial day · excluded
+                            {f.carriedForward ? " · earlier totals" : ""}
+                          </small>
+                        )}
                         {f.summary ? (
                           <details>
                             <summary>{f.condition || "Forecast"}</summary>
@@ -144,7 +187,8 @@ export function Compare({
         Outliers differ from the median by at least 3°C or disagree on
         measurable precipitation or snow. Dashes indicate missing forecasts.
         Environment Canada pairs each daytime high with the following overnight
-        low.
+        low. Partial days are excluded from averages, watches and outlier
+        checks.
       </p>
     </section>
   );

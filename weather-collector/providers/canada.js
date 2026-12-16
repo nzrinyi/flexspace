@@ -1,6 +1,16 @@
 import { json, empty, num, shift, localDate, sum } from "./shared.js";
 import { meteo } from "./models.js";
 const root = "https://api.weather.gc.ca/collections/";
+function textAmount(summary, unit) {
+  const match = summary.match(
+    new RegExp(
+      String.raw`\b(?:amount|rainfall|snowfall)(?: of)?\s+(\d+(?:\.\d+)?)(?:\s*(?:to|[-–])\s*(\d+(?:\.\d+)?))?\s*${unit}\b`,
+      "i",
+    ),
+  );
+  if (!match) return null;
+  return match[2] ? (+match[1] + +match[2]) / 2 : +match[1];
+}
 export function parseOfficial(p, now) {
   const days = {};
   const group = p.forecastGroup;
@@ -16,9 +26,11 @@ export function parseOfficial(p, now) {
       "Friday",
       "Saturday",
     ].indexOf(period.split(" ")[0]);
-    if (weekday < 0) continue;
-    date = shift(date, (weekday - new Date(date).getUTCDay() + 7) % 7);
-    const night = /night/i.test(period);
+    if (weekday < 0 && !/^(today|tonight|this evening)$/i.test(period))
+      continue;
+    if (weekday >= 0)
+      date = shift(date, (weekday - new Date(date).getUTCDay() + 7) % 7);
+    const night = /night|evening/i.test(period);
     const d = (days[date] ??= empty());
     const t = f.temperatures?.temperature || [];
     const temp =
@@ -31,10 +43,14 @@ export function parseOfficial(p, now) {
     if (pop != null && Number.isFinite(+pop))
       d.precipProb = Math.max(d.precipProb ?? 0, +pop);
     const amount = f.precipitation?.accumulation?.amount;
-    if (amount?.units?.en === "mm")
-      d.precipMm = sum(d.precipMm, num(amount.value.en));
-    if (amount?.units?.en === "cm")
-      d.snowCm = sum(d.snowCm, num(amount.value.en));
+    for (const [unit, key] of [
+      ["mm", "precipMm"],
+      ["cm", "snowCm"],
+    ]) {
+      const structured =
+        amount?.units?.en === unit ? num(amount.value?.en) : null;
+      d[key] = sum(d[key], structured ?? textAmount(summary, unit));
+    }
     d.condition = [
       d.condition,
       f.abbreviatedForecast?.textSummary?.en || summary,
@@ -83,7 +99,8 @@ export async function actuals(today) {
           continue;
         records.push({
           date,
-          source: station === "6105976" ? "Ottawa CDA" : "YOW",station,
+          source: station === "6105976" ? "Ottawa CDA" : "YOW",
+          station,
           highC: p.MAX_TEMPERATURE,
           lowC: p.MIN_TEMPERATURE,
           precipMm: num(p.TOTAL_PRECIPITATION),

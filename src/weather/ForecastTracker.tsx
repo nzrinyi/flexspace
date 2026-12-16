@@ -1,3 +1,4 @@
+import { comparisonDay } from "./watch";
 import { useEffect, useRef, useState } from "react";
 import {
   collection,
@@ -155,7 +156,7 @@ export default function ForecastTracker({ back }: { back: () => void }) {
       setBusy(false);
     }
   }
-  const day = latest?.days[today] || {},
+  const day = latest ? comparisonDay(latest, today) : {},
     count = Object.values(sync?.providers || {}).filter(
       (p) => p.status === "ok",
     ).length;

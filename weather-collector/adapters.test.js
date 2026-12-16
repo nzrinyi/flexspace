@@ -39,3 +39,84 @@ test("OpenWeather groups by Toronto date and sums 3h amounts", () => {
   assert.equal(days["2026-12-14"].precipMm, 2);
   assert.equal(days["2026-12-15"].highC, 2);
 });
+import { reconcileToday } from "./dayZero.js";
+test("EC amounts use range midpoints, prefer structured values and pair Tonight", () => {
+  const forecasts = ["Today", "Tonight"].map((en, i) => ({
+    period: { value: { en } },
+    textSummary: {
+      en: i
+        ? "Snowfall amount 5 cm. Rainfall amount 10 mm."
+        : "Amount 2 to 4 cm.",
+    },
+    precipitation: i
+      ? { accumulation: { amount: { units: { en: "mm" }, value: { en: 8 } } } }
+      : {},
+    temperatures: { temperature: [{ value: { en: i ? -3 : 5 } }] },
+  }));
+  const d = parseOfficial({ forecastGroup: { forecasts } }, now).days[
+    "2026-12-14"
+  ];
+  assert.equal(d.snowCm, 8);
+  assert.equal(d.precipMm, 8);
+  assert.equal(d.lowC, -3);
+});
+test("same-day reconciliation preserves the first forecast and uses current overnight low", () => {
+  const today = "2026-12-14";
+  const am = {
+    highC: 6,
+    lowC: -1,
+    precipMm: 12,
+    snowCm: 1,
+    precipProb: 80,
+    blockCount: 6,
+  };
+  const earlier = [
+    {
+      snapshotId: today + "_06",
+      days: { [today]: { openweather: am, ec_official: am } },
+    },
+  ];
+  const pm = {
+    highC: 0,
+    lowC: -4,
+    precipMm: 0,
+    precipProb: 0,
+    snowCm: 0,
+    blockCount: 2,
+  };
+  const d = {
+    openweather: pm,
+    ec_official: { ...pm, highC: null, snowCm: null },
+  };
+  const out = reconcileToday(d, today, earlier, true);
+  assert.deepEqual(out.openweather, {
+    ...am,
+    lowC: -4,
+    blockCount: 2,
+    isPartialDay: true,
+    carriedForward: true,
+  });
+  assert.equal(out.ec_official.highC, 6);
+  assert.equal(out.ec_official.highFromMorningSnapshot, true);
+  assert.equal(out.ec_official.snowCm, 1);
+  assert.equal(out.ec_official.precipMm, 0);
+  assert.equal(reconcileToday(d, today, [], true).ec_official.highC, null);
+  assert.equal(
+    reconcileToday({}, today, earlier, true).openweather.blockCount,
+    0,
+  );
+  assert.equal(
+    reconcileToday({ openweather: am }, today, [], true).openweather
+      .isPartialDay,
+    false,
+  );
+  assert.equal(
+    reconcileToday(
+      { openweather: { ...pm, blockCount: 5, highC: 8 } },
+      today,
+      earlier,
+      true,
+    ).openweather.highC,
+    8,
+  );
+});

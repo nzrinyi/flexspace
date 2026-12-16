@@ -27,6 +27,10 @@ export type Forecast = Values & {
   precipProb: number | null;
   condition: string;
   summary?: string;
+  isPartialDay?: boolean;
+  blockCount?: number;
+  highFromMorningSnapshot?: boolean;
+  carriedForward?: boolean;
 };
 export type Actual = Values & { source: string; date: string };
 export type Day = Record<string, Forecast>;

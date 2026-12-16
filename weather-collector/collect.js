@@ -1,3 +1,4 @@
+import { reconcileToday } from "./dayZero.js";
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { official, actuals } from "./providers/canada.js";
@@ -87,6 +88,25 @@ if (!process.argv.includes("--dry-run")) {
     const history = await Promise.all(
       records.map((r) => tx.get(db.doc("weather_actuals/" + r.date))),
     );
+    const prior = await tx.get(
+      db
+        .collection("weather_snapshots")
+        .where("localDate", "==", today)
+        .select("snapshotId", "capturedAt", "days." + today),
+    );
+    const historyToday = prior.docs
+      .map((doc) => doc.data())
+      .filter((s) => s.capturedAt < capturedAt)
+      .sort((a, b) => a.capturedAt.localeCompare(b.capturedAt));
+    const corrected = reconcileToday(
+      days[today],
+      today,
+      historyToday,
+      providers.openweather.status === "ok",
+    );
+    console.log(
+      `::notice::Today · OpenWeather blocks ${corrected.openweather?.blockCount ?? "unavailable"} · earlier totals ${!!corrected.openweather?.carriedForward} · EC earlier high ${!!corrected.ec_official?.highFromMorningSnapshot}`,
+    );
     const snapshotId = exists ? base + "_" + now.getTime() : base;
     if (success)
       tx.create(db.doc("weather_snapshots/" + snapshotId), {
@@ -94,7 +114,7 @@ if (!process.argv.includes("--dry-run")) {
         capturedAt,
         localDate: today,
         runSlot,
-        days,
+        days: { ...days, [today]: corrected },
         alerts,
       });
     for (const [i, r] of records.entries()) {

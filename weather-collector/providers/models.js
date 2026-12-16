@@ -92,6 +92,7 @@ export function blocks(list) {
   for (const row of list) {
     const date = localDate(row.dt * 1000);
     const d = (days[date] ??= { ...empty(), snowCm: 0, precipMm: 0 });
+    d.blockCount = (d.blockCount ?? 0) + 1;
     d.highC = Math.max(
       d.highC ?? -Infinity,
       row.main.temp_max ?? row.main.temp,

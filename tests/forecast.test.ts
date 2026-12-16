@@ -42,3 +42,30 @@ test("Accuracy uses local dates and one latest snapshot per forecast day", () =>
   assert.equal(scores(history, [actual], 3, 7, "2026-12-17").length, 0);
   assert.equal(scores(history, [actual], 1, 7, "2026-12-29").length, 0);
 });
+import { comparisonDay, weeklyWatch } from "../src/weather/watch";
+test("partial forecasts stay visible in snapshots but outside consensus", () => {
+  const s: Snapshot = { ...snapshot(11, 4), localDate: day };
+  s.days[day].openweather = { ...forecast, isPartialDay: true, highC: -10 };
+  s.days[day].ec_official = { ...forecast, highC: null };
+  assert.deepEqual(Object.keys(comparisonDay(s, day)), ["openmeteo_gem"]);
+  assert.equal(Object.keys(s.days[day]).length, 3);
+});
+test("watch priority and thresholds", () => {
+  const s: Snapshot = snapshot(11, 4);
+  const pair = (highC: number, lowC: number, snowCm = 0) => {
+    const f = { ...forecast, highC, lowC, snowCm };
+    return { a: f, b: f };
+  };
+  const kinds = () => weeklyWatch(s, day).notes.map((n) => n.kind);
+  s.days[day] = pair(2, -3);
+  s.days["2026-12-17"] = pair(-6, -18, 5);
+  assert.deepEqual(kinds(), ["freeze", "snow"]);
+  s.days[day] = pair(-4, -6);
+  assert.deepEqual(kinds(), ["snow", "cold"]);
+  delete s.days["2026-12-17"];
+  assert.deepEqual(kinds(), ["calm"]);
+  s.days[day].b = { ...forecast, highC: -10, lowC: -11 };
+  assert.deepEqual(kinds(), ["split"]);
+  s.days[day] = pair(0, -3);
+  assert.match(weeklyWatch(s, day).notes[0].text, /ice risk/);
+});
