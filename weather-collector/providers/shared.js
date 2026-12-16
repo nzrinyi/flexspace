@@ -17,7 +17,7 @@ export async function json(url) {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(25000),
     headers: {
-      "User-Agent": "EWO/1.0",
+      "User-Agent": "EWO/1.0 (+https://github.com/nzrinyi/flexspace)",
       Accept: "application/json",
     },
   });

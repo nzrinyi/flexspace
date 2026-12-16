@@ -305,6 +305,12 @@ export default function ForecastTracker({ back }: { back: () => void }) {
           <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
             Open-Meteo
           </a>
+          {" · "}{" "}
+          <a href="https://www.met.no/en" target="_blank" rel="noreferrer">
+            MET Norway
+          </a>{" "}
+          (daily aggregation,{" "}
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
         </footer>
         <dialog
           ref={modal}

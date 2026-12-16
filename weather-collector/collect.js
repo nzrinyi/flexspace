@@ -1,3 +1,4 @@
+import { norway } from "./providers/norway.js";
 import { reconcileToday } from "./dayZero.js";
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -18,6 +19,8 @@ const sources = {
   openmeteo_gem: () => meteo("gem_seamless"),
   openmeteo_ecmwf: () => meteo("ecmwf_ifs025"),
   openmeteo_gfs: () => meteo("gfs_seamless"),
+  met_norway: norway,
+  openmeteo_icon: () => meteo("icon_seamless"),
   weatherapi: process.env.WEATHERAPI_KEY ? weatherapi : null,
   openweather: process.env.OPENWEATHER_API_KEY ? openweather : null,
 };

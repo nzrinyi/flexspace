@@ -120,3 +120,41 @@ test("same-day reconciliation preserves the first forecast and uses current over
     8,
   );
 });
+
+import { norwayDays } from "./providers/norway.js";
+test("MET Norway avoids overlapping totals and splits six-hour forecasts at Ottawa midnight", () => {
+  const period = (mm) => ({
+    details: { precipitation_amount: mm, probability_of_precipitation: 60 },
+    summary: { symbol_code: "heavysnow_night" },
+  });
+  const { days } = norwayDays([
+    {
+      time: "2026-12-15T02:00Z",
+      data: {
+        instant: { details: { air_temperature: 1 } },
+        next_1_hours: period(1),
+        next_6_hours: period(99),
+      },
+    },
+    {
+      time: "2026-12-15T03:00Z",
+      data: {
+        instant: { details: { air_temperature: -2 } },
+        next_6_hours: period(6),
+      },
+    },
+    {
+      time: "2026-12-15T09:00Z",
+      data: { instant: { details: { air_temperature: -4 } } },
+    },
+  ]);
+  const d = days["2026-12-14"];
+  assert.equal(d.highC, 1);
+  assert.equal(d.lowC, -2);
+  assert.equal(d.precipMm, 3);
+  assert.equal(d.precipProb, 60);
+  assert.equal(d.snowCm, null);
+  assert.equal(d.condition, "Heavy snow");
+  assert.equal(d.isPartialDay, true);
+  assert.equal(days["2026-12-15"].precipMm, 4);
+});

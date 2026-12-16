@@ -5,6 +5,8 @@ export const sources: Record<string, string> = {
   openmeteo_gfs: "GFS",
   weatherapi: "WeatherAPI",
   openweather: "OpenWeather",
+  met_norway: "MET Norway",
+  openmeteo_icon: "ICON",
 };
 export const colors: Record<string, string> = {
   ec_official: "#137763",
@@ -13,6 +15,8 @@ export const colors: Record<string, string> = {
   openmeteo_gfs: "#9651a0",
   weatherapi: "#916e16",
   openweather: "#b33963",
+  met_norway: "#007ca6",
+  openmeteo_icon: "#617721",
 };
 export const ids = Object.keys(sources);
 export const metrics = {
