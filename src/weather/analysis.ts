@@ -72,8 +72,16 @@ export const stamp = (iso: string) =>
   });
 export const finite = (x: unknown): x is number =>
   typeof x === "number" && Number.isFinite(x);
-export function fmt(n: number | null | undefined, suffix = "°") {
-  return finite(n) ? Number(n.toFixed(1)) + suffix : "—";
+export function weatherFormatter(decimals = false) {
+  const format = new Intl.NumberFormat("en-CA", {
+    minimumFractionDigits: decimals ? 1 : 0,
+    maximumFractionDigits: decimals ? 1 : 0,
+    useGrouping: false,
+  });
+  return (n: number | null | undefined, suffix = "°") =>
+    finite(n)
+      ? format.format(Math.abs(n) < (decimals ? 0.05 : 0.5) ? 0 : n) + suffix
+      : "—";
 }
 export const mean = (xs: number[]) =>
   xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;

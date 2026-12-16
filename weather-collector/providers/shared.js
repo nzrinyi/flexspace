@@ -17,7 +17,7 @@ export async function json(url) {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(25000),
     headers: {
-      "User-Agent": "OttawaForecastTracker/1.0",
+      "User-Agent": "EWO/1.0",
       Accept: "application/json",
     },
   });

@@ -3,7 +3,7 @@ import {
   type Snapshot,
   shift,
   stats,
-  fmt,
+  weatherFormatter,
   finite,
   zone,
 } from "./analysis";
@@ -24,7 +24,11 @@ type Notice = {
   kind: "freeze" | "snow" | "cold" | "split" | "calm" | "limited";
   text: string;
 };
-export function weeklyWatch(snapshot: Snapshot, today: string) {
+export function weeklyWatch(
+  snapshot: Snapshot,
+  today: string,
+  fmt = weatherFormatter(),
+) {
   const week = Array.from({ length: 7 }, (_, i) => {
     const date = shift(today, i),
       day = comparisonDay(snapshot, date),
@@ -65,7 +69,7 @@ export function weeklyWatch(snapshot: Snapshot, today: string) {
   }).filter((d) => d.models.length >= 2);
   const notes: Notice[] = [];
   const range = (a: number, b: number, unit: string) =>
-    a === b ? fmt(a, unit) : fmt(a, "") + "–" + fmt(b, unit);
+    fmt(a) === fmt(b) ? fmt(a, unit) : fmt(a, "") + "–" + fmt(b, unit);
   for (const d of week) {
     if ((d.hi ?? 0) < 2 || !d.wet) continue;
     const next = week.find((n) => n.i === d.i + 1);

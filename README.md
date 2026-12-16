@@ -183,9 +183,9 @@ Quick Import accepts up to 40,000 characters. It runs alongside the automated sc
 
 The library redirects to its Timely calendar. The scraper follows Load more or numbered results for up to ten batches or 21 days, whichever comes first. In busy weeks this can cover only a few days. It opens matching cards to capture each official occurrence URL. Library results merge with previously collected sessions. Empty branches show a warning. Check the linked program for registration and cancellation changes before attending.
 
-## Ottawa Forecast Tracker
+## EWO
 
-Open [Ottawa Forecast Tracker](https://flexspace-1.web.app/?app=weather) from Flex Space. Deploy the Firestore rules and hosting, then run **Actions → Ottawa Forecast Tracker → Run workflow** on main to seed the first snapshot. The workflow uses the existing FIREBASE_SERVICE_ACCOUNT repository secret (service account JSON with Cloud Datastore User access). Clients can read weather_snapshots, weather_actuals and weather_sync_status. Only privileged backend credentials can write them.
+Open [EWO](https://flexspace-1.web.app/?app=weather) from Flex Space. Deploy the Firestore rules and hosting, then run **Actions → EWO → Run workflow** on main to seed the first snapshot. The workflow uses the existing FIREBASE_SERVICE_ACCOUNT repository secret (service account JSON with Cloud Datastore User access). Clients can read weather_snapshots, weather_actuals and weather_sync_status. Only privileged backend credentials can write them.
 
 Environment Canada and Open-Meteo GEM, ECMWF and GFS run without weather keys. Under **Settings → Secrets and variables → Actions → New repository secret**, optionally add WEATHERAPI_KEY for WeatherAPI.com and OPENWEATHER_API_KEY for OpenWeatherMap. Each activates on the next run. Never put these in Vite variables. WeatherAPI coverage depends on the plan. OpenWeatherMap covers about five days and snowfall depth uses an approximate 10 to 1 snow to liquid ratio.
 

@@ -21,14 +21,14 @@ import {
   CalendarDays,
 } from "lucide-react";
 import { db } from "../firebase";
-import { Compare, Drift, Scoreboard } from "./Views";
+import { Compare, Drift, Scoreboard, WeatherFormat } from "./Views";
 import {
   ids,
   sources,
   dateKey,
   stamp,
   stats,
-  fmt,
+  weatherFormatter,
   label,
   type Actual,
   type Snapshot,
@@ -54,6 +54,10 @@ function relative(t: string | undefined, now: number) {
   );
 }
 export default function ForecastTracker({ back }: { back: () => void }) {
+  const [decimals, setDecimals] = useState(
+    () => localStorage.ewoDecimals === "true",
+  );
+  const fmt = weatherFormatter(decimals);
   const [now, tick] = useState(Date.now),
     [tab, select] = useState(0),
     [date, pick] = useState(() => dateKey(Date.now()));
@@ -68,7 +72,7 @@ export default function ForecastTracker({ back }: { back: () => void }) {
   const today = dateKey(now);
   useEffect(() => {
     const old = document.title;
-    document.title = "Ottawa Forecast Tracker";
+    document.title = "EWO";
     const clock = setInterval(() => tick(Date.now()), 30000);
     const stop = onSnapshot(
       syncDoc,
@@ -173,8 +177,8 @@ export default function ForecastTracker({ back }: { back: () => void }) {
           </button>
           <small>{relative(sync?.lastSyncedAt, now)}</small>
           <button
-            title="Refresh settings"
-            aria-label="Refresh settings"
+            title="EWO settings"
+            aria-label="EWO settings"
             onClick={() => modal.current?.showModal()}
           >
             <Settings size={18} />
@@ -187,7 +191,7 @@ export default function ForecastTracker({ back }: { back: () => void }) {
         <header>
           <div>
             <span className="wt-kicker">{label(today)} · Ottawa, ON</span>
-            <h1>Ottawa Forecast Tracker</h1>
+            <h1>EWO</h1>
             <span>
               {latest
                 ? stamp(latest.capturedAt) +
@@ -266,57 +270,78 @@ export default function ForecastTracker({ back }: { back: () => void }) {
             );
           })}
         </nav>
-        {!latest ? (
-          <div className="wt-panel">
-            {latest === undefined && !error
-              ? "Loading forecasts…"
-              : "Waiting for the first forecast. Refresh to request a snapshot."}
-          </div>
-        ) : tab === 0 ? (
-          <Compare
-            latest={latest}
-            today={today}
-            drift={(d) => {
-              pick(d);
-              select(1);
-            }}
-          />
-        ) : !history ? (
-          <div className="wt-panel">Loading history…</div>
-        ) : tab === 1 ? (
-          <Drift
-            history={history}
-            actuals={actuals}
-            today={today}
-            date={date}
-            pick={pick}
-          />
-        ) : (
-          <Scoreboard history={history} actuals={actuals} today={today} />
-        )}
+        <WeatherFormat.Provider value={fmt}>
+          {!latest ? (
+            <div className="wt-panel">
+              {latest === undefined && !error
+                ? "Loading forecasts…"
+                : "Waiting for the first forecast. Refresh to request a snapshot."}
+            </div>
+          ) : tab === 0 ? (
+            <Compare
+              latest={latest}
+              today={today}
+              drift={(d) => {
+                pick(d);
+                select(1);
+              }}
+            />
+          ) : !history ? (
+            <div className="wt-panel">Loading history…</div>
+          ) : tab === 1 ? (
+            <Drift
+              history={history}
+              actuals={actuals}
+              today={today}
+              date={date}
+              pick={pick}
+            />
+          ) : (
+            <Scoreboard history={history} actuals={actuals} today={today} />
+          )}
+        </WeatherFormat.Provider>
         <footer>
           Ottawa local time · Environment and Climate Change Canada ·{" "}
           <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
             Open-Meteo
           </a>
         </footer>
-        <dialog ref={modal}>
+        <dialog
+          ref={modal}
+          onClose={(e) => e.currentTarget.querySelector("form")?.reset()}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
               const data = new FormData(e.currentTarget);
+              const showDecimals = data.has("decimals");
+              localStorage.ewoDecimals = String(showDecimals);
+              setDecimals(showDecimals);
               localStorage.outingRepo = String(data.get("repo")).trim();
               localStorage.outingToken = String(data.get("token")).trim();
               modal.current?.close();
-              if (localStorage.outingToken) void refresh();
+              if (
+                localStorage.outingToken &&
+                (e.nativeEvent as SubmitEvent).submitter?.id === "ewo-refresh"
+              )
+                void refresh();
             }}
           >
-            <h2>Refresh settings</h2>
+            <h2>EWO settings</h2>
+            <label className="wt-decimals">
+              <input
+                type="checkbox"
+                name="decimals"
+                defaultChecked={decimals}
+              />
+              Show decimals
+            </label>
+            <h3>Manual refresh</h3>
             <p>
               Scheduled forecasts run automatically. To request a new snapshot,
-              use a GitHub token with Actions write access. Settings are shared
-              with Little Outings and stored unencrypted in this browser. Use a
-              trusted device.
+              use a GitHub token with Actions write access. Refresh credentials
+              are shared with Little Outings and stored unencrypted in this
+              browser. Use a trusted device.
             </p>
             <label>
               Repository
@@ -339,7 +364,8 @@ export default function ForecastTracker({ back }: { back: () => void }) {
               <button type="button" onClick={() => modal.current?.close()}>
                 Cancel
               </button>
-              <button className="wt-refresh" disabled={busy}>
+              <button className="wt-refresh">Save</button>
+              <button id="ewo-refresh" disabled={busy}>
                 Save & refresh
               </button>
             </div>

@@ -1,5 +1,5 @@
 import { comparisonDay, weeklyWatch } from "./watch";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import {
   CloudRain,
   Sun,
@@ -18,7 +18,7 @@ import {
   sources,
   label,
   stamp,
-  fmt,
+  weatherFormatter,
   stats,
   outliers,
   shift,
@@ -26,10 +26,12 @@ import {
   finite,
   scores,
 } from "./analysis";
+export const WeatherFormat = createContext(weatherFormatter());
 function Dot({ id }: { id: string }) {
   return <i className="wt-dot" style={{ background: colors[id] }} />;
 }
 function Amounts({ f }: { f: Forecast }) {
+  const fmt = useContext(WeatherFormat);
   return (
     <div className="wt-amounts">
       <span>
@@ -44,6 +46,7 @@ function Amounts({ f }: { f: Forecast }) {
   );
 }
 function Consensus({ day }: { day: Day }) {
+  const fmt = useContext(WeatherFormat);
   const hi = stats(day, "highC"),
     lo = stats(day, "lowC");
   return (
@@ -69,7 +72,8 @@ export function Compare({
   today: string;
   drift: (date: string) => void;
 }) {
-  const watch = weeklyWatch(latest, today);
+  const fmt = useContext(WeatherFormat);
+  const watch = weeklyWatch(latest, today, fmt);
   const active = ids.filter((id) =>
     Object.values(latest.days).some((d) => d[id]),
   );
@@ -206,6 +210,7 @@ export function Drift({
   pick: (s: string) => void;
   today: string;
 }) {
+  const fmt = useContext(WeatherFormat);
   const [metric, select] = useState<Metric>("highC"),
     [cursor, hover] = useState<number | null>(null);
   const snaps = history.filter((s) => s.days[date] && s.localDate <= date);
@@ -222,6 +227,7 @@ export function Drift({
   if (finite(obs)) values.push(obs);
   const min = Math.floor(Math.min(...values)) - 1,
     max = Math.ceil(Math.max(...values)) + 1;
+  const intervals = Math.min(4, max - min);
   const index = Math.min(cursor ?? snaps.length - 1, snaps.length - 1);
   const x = (i: number) =>
     snaps.length === 1 ? 375 : 52 + (i * 645) / (snaps.length - 1);
@@ -304,8 +310,8 @@ export function Drift({
               );
             }}
           >
-            {[0, 1, 2, 3, 4].map((i) => {
-              const n = max - ((max - min) * i) / 4;
+            {Array.from({ length: intervals + 1 }, (_, i) => {
+              const n = max - ((max - min) * i) / intervals;
               return (
                 <g key={i}>
                   <path d={"M52 " + y(n) + "H697"} stroke="#dfebe8" />
@@ -403,6 +409,7 @@ export function Scoreboard({
   actuals: Actual[];
   today: string;
 }) {
+  const fmt = useContext(WeatherFormat);
   const [lead, setLead] = useState(1),
     [period, setPeriod] = useState(30);
   const rows = scores(history, actuals, lead, period, today);

@@ -290,7 +290,7 @@ function App() {
 
   if (activeWorkspaceApp === "Weather")
     return (
-      <Suspense fallback="Opening forecast…">
+      <Suspense fallback="Opening EWO…">
         <ForecastTracker back={() => setActiveWorkspaceApp("AppSelection")} />
       </Suspense>
     );
@@ -394,12 +394,12 @@ function AppSelectionPage({
             <small>Open Little Outings</small>
           </button>
           <button type="button" onClick={() => onSelectApp("Weather")}>
-            <strong>Ottawa Forecast Tracker</strong>
+            <strong>EWO</strong>
             <span>
               Compare seven-day forecasts, track changes and see which models
               are most accurate.
             </span>
-            <small>Open Forecast Tracker</small>
+            <small>Open EWO</small>
           </button>
         </div>
       </section>

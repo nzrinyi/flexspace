@@ -1,4 +1,4 @@
-name: Ottawa Forecast Tracker
+name: EWO
 on:
   schedule:
     - cron: '0 11 * * *'

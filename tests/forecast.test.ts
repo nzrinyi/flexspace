@@ -69,3 +69,15 @@ test("watch priority and thresholds", () => {
   s.days[day] = pair(0, -3);
   assert.match(weeklyWatch(s, day).notes[0].text, /ice risk/);
 });
+
+import { weatherFormatter } from "../src/weather/analysis";
+test("EWO rounds for display only and supports one decimal place", () => {
+  const whole = weatherFormatter(),
+    precise = weatherFormatter(true);
+  assert.equal(whole(-0.4), "0°");
+  assert.equal(whole(2.5, " mm"), "3 mm");
+  assert.equal(precise(-0.04), "0.0°");
+  assert.equal(precise(-2.55), "-2.6°");
+  assert.equal(precise(65, "%"), "65.0%");
+  assert.equal(whole(null), "—");
+});

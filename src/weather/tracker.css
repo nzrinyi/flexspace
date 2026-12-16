@@ -459,3 +459,17 @@
   color: var(--accent);
   margin-top: 2px;
 }
+.wt .wt-decimals {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+  cursor: pointer;
+}
+.wt .wt-decimals input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  accent-color: #137763;
+}
