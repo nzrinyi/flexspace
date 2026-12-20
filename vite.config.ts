@@ -8,16 +8,21 @@ export default defineConfig({
   plugins: [
     react(),
     {
-      name: "outings-offline-shell",
+      name: "flex-offline-shell",
       apply: "build",
       writeBundle({ dir }) {
         const out = dir || "dist";
         const assets = readdirSync(join(out, "assets")).filter(
           (name) =>
             /\.(css|js)$/.test(name) &&
-            !/^(FlowBudget|ForecastTracker)-/.test(name),
+            !/^(FlowBudget)-/.test(name),
         );
         const files = [
+          "/ewo.webmanifest",
+          "/ewo.svg",
+          "/ewo-180.png",
+          "/ewo-192.png",
+          "/ewo-512.png",
           "/manifest.webmanifest",
           "/outings.svg",
           "/outings-180.png",

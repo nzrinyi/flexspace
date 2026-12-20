@@ -1,7 +1,7 @@
 // Vite inserts this build's hashed JS and CSS URLs before deployment.
 const files = __OUTING_FILES__;
 const cacheName = "little-outings-" + __OUTING_VERSION__;
-const entry = "/?app=outings";
+const entry = "/index.html";
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
@@ -29,8 +29,8 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
   const navigation =
     req.mode === "navigate" &&
-    url.pathname === "/" &&
-    url.searchParams.get("app") === "outings";
+    (/^\/(weather|outings)\/?$/.test(url.pathname) ||
+      (url.pathname === "/" && ["outings", "weather"].includes(url.searchParams.get("app"))));
   if (!navigation && !files.includes(url.pathname)) return;
   event.respondWith(
     (async () => {

@@ -245,10 +245,11 @@ function App() {
   );
   const requestedBudget =
     new URLSearchParams(window.location.search).get("app") === "budget";
+  const route = location.pathname.split("/")[1] || new URLSearchParams(location.search).get("app");
   const activeWorkspaceApp: WorkspaceApp =
-    new URLSearchParams(location.search).get("app") === "weather"
+    route === "weather"
       ? "Weather"
-      : new URLSearchParams(location.search).get("app") === "outings"
+      : route === "outings"
         ? "Outings"
         : requestedBudget
           ? "FlowBudget"
@@ -263,6 +264,7 @@ function App() {
             : "AppSelection";
   function setActiveWorkspaceApp(app: WorkspaceApp) {
     const url = new URL(window.location.href);
+    url.pathname = "/";
     if (app === "FlowBudget") url.searchParams.set("app", "budget");
     else if (app === "Outings") url.searchParams.set("app", "outings");
     else if (app === "Weather") url.searchParams.set("app", "weather");

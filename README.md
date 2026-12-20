@@ -201,3 +201,7 @@ npm ci
 npm test
 node collect.js --dry-run
 ```
+
+## Install Little Outings and EWO
+
+Open [Little Outings](https://flexspace-1.web.app/outings/) and [EWO](https://flexspace-1.web.app/weather/) separately in the phone browser. For each app, choose Share → Add to Home Screen in Safari on iPhone (keep Open as Web App enabled), or ⋮ → Add to Home screen → Install in Chrome on Android. Launch each icon once while connected so the app and its public data can be cached. Previously viewed information may be stale offline. Clearing site data or device storage pressure can remove the cache.

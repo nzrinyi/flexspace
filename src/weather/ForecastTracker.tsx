@@ -20,7 +20,8 @@ import {
   Trophy,
   CalendarDays,
 } from "lucide-react";
-import { db } from "../firebase";
+import { db } from "../publicDb";
+import { useInstall } from "../install";
 import { Compare, Drift, Scoreboard, WeatherFormat } from "./Views";
 import {
   ids,
@@ -54,6 +55,7 @@ function relative(t: string | undefined, now: number) {
   );
 }
 export default function ForecastTracker({ back }: { back: () => void }) {
+  useInstall("weather");
   const [decimals, setDecimals] = useState(
     () => localStorage.ewoDecimals === "true",
   );
@@ -71,8 +73,6 @@ export default function ForecastTracker({ back }: { back: () => void }) {
   const modal = useRef<HTMLDialogElement>(null);
   const today = dateKey(now);
   useEffect(() => {
-    const old = document.title;
-    document.title = "EWO";
     const clock = setInterval(() => tick(Date.now()), 30000);
     const stop = onSnapshot(
       syncDoc,
@@ -91,7 +91,6 @@ export default function ForecastTracker({ back }: { back: () => void }) {
       clearInterval(clock);
       stop();
       stopLatest();
-      document.title = old;
     };
   }, []);
   const needsHistory = tab !== 0;

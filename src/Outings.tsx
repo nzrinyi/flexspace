@@ -7,10 +7,10 @@ import {
   query,
   where,
 } from "firebase/firestore";
-import { db } from "./outingsDb";
+import { db } from "./publicDb";
 import { napFit, readNap, shareOuting, type Nap } from "./outingsFamily";
 import { OutingWeather } from "./OutingWeather";
-import { useOutingsInstall } from "./outingsInstall";
+import { useInstall } from "./install";
 import { facilities } from "./facilities";
 import "./outings.css";
 type Session = (typeof facilities)[number] & {
@@ -239,7 +239,7 @@ const names = [
   "OPL Elmvale Acres",
 ];
 export default function Outings({ back }: { back: () => void }) {
-  useOutingsInstall();
+  useInstall("outings");
   const [phone, setPhone] = useState(
     () => matchMedia("(max-width: 760px)").matches,
   );
