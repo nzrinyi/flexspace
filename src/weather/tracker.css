@@ -538,3 +538,38 @@
   color: #526966;
   margin-top: 10px;
 }
+
+.wt-guide {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #f3f8f5;
+}
+.wt-guide summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+  color: var(--sea);
+  font: 600 14px/1.5 system-ui;
+  list-style: none;
+}
+.wt-guide summary::-webkit-details-marker {
+  display: none;
+}
+.wt-guide svg {
+  flex-shrink: 0;
+}
+.wt-guide svg:last-child {
+  margin-left: auto;
+}
+.wt-guide[open] svg:last-child {
+  transform: rotate(180deg);
+}
+.wt-guide p {
+  max-width: 72ch;
+  margin: 0 14px 14px;
+}
+.wt-guide strong {
+  color: var(--sea);
+}

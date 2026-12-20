@@ -7,6 +7,8 @@ import {
   useLayoutEffect,
 } from "react";
 import {
+  CircleHelp,
+  ChevronDown,
   CloudRain,
   X,
   Sun,
@@ -425,6 +427,29 @@ export function Drift({
           }}
         />
       </div>
+      <details className="wt-guide">
+        <summary>
+          <CircleHelp size={18} aria-hidden />
+          How to read this chart
+          <ChevronDown size={18} aria-hidden />
+        </summary>
+        <p>
+          <strong>Did the forecast change?</strong> Pick one day, like Saturday.
+          On Monday, a source might predict 2 cm of snow for Saturday. On Friday,
+          it might predict 8 cm. That change is called drift.
+        </p>
+        <p>
+          <strong>Follow one colour.</strong> Each colour is a weather source.
+          Read left to right from older guesses to newer ones, all for the same
+          day. A flat line means the forecast stayed steady. Move the slider to
+          see the numbers at each update.
+        </p>
+        <p>
+          <strong>How close was it?</strong> After the day passes, look for
+          the horizontal dashed line. It shows what happened, or an estimate if marked
+          “Estimated”. The closer a dot is to that line, the better the guess.
+        </p>
+      </details>
       <div className="wt-strip">
         {Array.from({ length: 10 }, (_, i) => shift(today, i - 3)).map((d) => (
           <button
@@ -602,6 +627,34 @@ export function Scoreboard({
           <option value={0}>All time</option>
         </select>
       </div>
+      <details className="wt-guide">
+        <summary>
+          <CircleHelp size={18} aria-hidden />
+          How to read this scoreboard
+          <ChevronDown size={18} aria-hidden />
+        </summary>
+        <p>
+          <strong>Who came closest?</strong> A {lead}-day lead means we check
+          the last forecast made {lead} {lead === 1 ? "day" : "days"} ahead.
+          For Saturday, that’s {lead === 1 ? "Friday" : lead === 3 ? "Wednesday" : "Monday"}.
+        </p>
+        <p>
+          <strong>High and Low MAE</strong> show how far off the temperatures
+          were on average. If the high was 5°C, guesses of 3°C and 7°C both
+          miss by 2°C. Smaller is better. The smallest average miss across
+          highs and lows wins.
+        </p>
+        <p>
+          <strong>Precip. hit and Snow hit</strong> ask two yes-or-no questions.
+          Was it wet? Did it snow? Getting 8 out of 10 right is 80%.
+          Correct dry days count too. The amount doesn’t affect these scores.
+        </p>
+        <p>
+          <strong>Days</strong> counts the days we could check. A win over
+          30 days tells you more than a win over just 2. A dash means there
+          wasn’t enough information to score that measure.
+        </p>
+      </details>
       <div className="wt-strip">
         {[1, 3, 5].map((n) => (
           <button key={n} aria-pressed={n === lead} onClick={() => setLead(n)}>
