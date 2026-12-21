@@ -135,3 +135,23 @@ test("EWO devices are owner-only and sender keys stay private", async () => {
   await assertFails(setDoc(doc(a, "ewo_config/push"), { publicKey: "x" }));
   await assertFails(setDoc(ref, { ...data, time: "27:15" }));
 });
+test("CarMatch partners can share their board and outsiders cannot read or overwrite it", async () => {
+  await env.withSecurityRulesDisabled(async (c) =>
+    setDoc(doc(c.firestore(), "sessions/car"), {
+      partnerIds: ["nick", "emily"],
+    }),
+  );
+  const path = "sessions/car/scratchpads/shared";
+  const payload = {
+    state: "sample",
+    profile: "Nick",
+    updatedAt: serverTimestamp(),
+  };
+  await setDoc(doc(context("nick"), path), payload);
+  const emily = doc(context("emily"), path);
+  assert.equal((await getDoc(emily)).get("state"), "sample");
+  await setDoc(emily, { ...payload, profile: "Emily" });
+  await assertFails(getDoc(doc(context("visitor"), path)));
+  await assertFails(setDoc(doc(context("visitor"), path), payload));
+  await assertFails(setDoc(emily, { ...payload, profile: "Other" }));
+});

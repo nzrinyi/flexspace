@@ -1,0 +1,133 @@
+.cm-pad {
+  width: min(750px, 96vw);
+  max-width: none;
+  height: min(670px, 92dvh);
+  max-height: none;
+  border: 0;
+  padding: 0;
+  border-radius: 22px;
+  color: #14213d;
+  background: white;
+  box-shadow: 0 20px 80px #10204044;
+}
+.cm-pad::backdrop {
+  background: #0d1b38a3;
+}
+.cm-pad-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.cm-pad-heading,
+.cm-pad-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+}
+.cm-pad-heading h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.cm-pad small {
+  color: #55647c;
+}
+.cm-pad-heading > svg {
+  color: var(--accent);
+}
+.cm-pad-heading button,
+.cm-pad-foot button {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  min-width: 42px;
+  background: #eef3fa;
+  border: none;
+  border-radius: 12px;
+  color: inherit;
+}
+.cm-pad-heading button,
+.cm-pad-foot .cm-done {
+  margin-left: auto;
+}
+.cm-pad-foot .cm-done {
+  background: var(--accent);
+  color: white;
+  padding: 0 16px;
+}
+.cm-writing {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.cm-writing .ql-toolbar.ql-snow {
+  border: solid #dfe5ef;
+  border-width: 1px 0;
+  background: #f6f8fc;
+  padding: 6px 10px;
+  display: flex;
+  flex-wrap: wrap;
+}
+.cm-writing .ql-toolbar.ql-snow .ql-formats {
+  margin: 0 6px 0 0;
+}
+.cm-writing .ql-toolbar.ql-snow button {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+}
+.cm-writing .ql-container.ql-snow {
+  border: none;
+  min-height: 0;
+  flex: 1;
+  font: 16px/1.55 system-ui;
+  background: #fffef8;
+}
+.cm-writing .ql-editor {
+  padding: 20px;
+  line-height: 1.6;
+  overscroll-behavior: contain;
+}
+.cm-writing .ql-editor.ql-blank::before {
+  left: 20px;
+  right: 20px;
+}
+.cm-writing .ql-editor li[data-list] > .ql-ui::before {
+  cursor: pointer;
+}
+.cm-writing .ql-tooltip {
+  white-space: normal;
+  max-width: 95%;
+  z-index: 1;
+}
+.cm-pad-foot {
+  border-top: 1px solid #dfe5ef;
+}
+@media (max-width: 550px) {
+  .cm-pad-heading,
+  .cm-pad-foot {
+    padding: 9px;
+    gap: 5px;
+  }
+  .cm-writing .ql-toolbar.ql-snow .ql-formats {
+    display: contents;
+  }
+  .cm-writing .ql-toolbar.ql-snow {
+    justify-content: center;
+    padding: 5px;
+  }
+  .cm-writing .ql-toolbar.ql-snow button {
+    width: calc(100% / 7);
+    height: 39px;
+    padding: 9px 0;
+    display: grid;
+    place-items: center;
+  }
+  .cm-writing .ql-toolbar.ql-snow button svg {
+    width: 19px;
+  }
+  .cm-pad-foot small {
+    font-size: 12px;
+  }
+}

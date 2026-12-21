@@ -137,6 +137,20 @@ service cloud.firestore {
       }
     }
     // BEGIN FLOWBUDGET CLOUD
+    match /sessions/{sessionId}/scratchpads/shared {
+      function boardPartner() {
+        return request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/sessions/$(sessionId)).data.partnerIds;
+      }
+      allow get: if boardPartner();
+      allow create, update: if boardPartner()
+        && request.resource.data.keys().hasOnly(['state', 'profile', 'updatedAt'])
+        && request.resource.data.state is string
+        && request.resource.data.state.size() > 0
+        && request.resource.data.state.size() <= 850000
+        && request.resource.data.profile in ['Nick', 'Emily']
+        && request.resource.data.updatedAt == request.time;
+    }
     match /weather_snapshots/{snapshotId} { allow read: if true; }
     match /weather_actuals/{date} { allow read: if true; }
     match /weather_sync_status/{id} { allow read: if true; }

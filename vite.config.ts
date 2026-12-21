@@ -15,7 +15,7 @@ export default defineConfig({
         const assets = readdirSync(join(out, "assets")).filter(
           (name) =>
             /\.(css|js)$/.test(name) &&
-            !/^(FlowBudget)-/.test(name),
+            !/^(FlowBudget|Scratchpad)-/.test(name),
         );
         const files = [
           "/ewo.webmanifest",

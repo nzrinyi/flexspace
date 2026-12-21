@@ -2816,3 +2816,14 @@ button {
     margin: 0;
   }
 }
+.app-header .header-utilities { flex-wrap:wrap; gap:6px 12px; }
+.app-header .scratch-open {
+ display:inline-flex;align-items:center;gap:7px;
+ min-height:40px;padding:8px 13px;border:1px solid #d8dfeb;
+ border-radius:12px;font:600 14px system-ui;background:white;color:var(--accent);
+}
+.scratch-open:disabled {opacity:.6}
+@media(max-width:760px){
+ .app-header .header-utilities>span {flex-basis:100%}
+ .app-header .share-session-button {padding-left:0}
+}

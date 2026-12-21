@@ -1,3 +1,4 @@
+import { NotebookPen } from "lucide-react";
 import { FlexBack } from "./FlexBack";
 import { recommendationLabel, fitSummary } from "./domain/recommendations";
 import {
@@ -50,6 +51,7 @@ import { ComparisonTable as EnhancedComparisonTable } from "./components/Compari
 import { PaymentCalculator as EnhancedPaymentCalculator } from "./components/PaymentCalculator";
 import { TestDriveDiary as EnhancedTestDriveDiary } from "./components/TestDriveDiary";
 import { lazy, Suspense } from "react";
+const Scratchpad = lazy(() => import("./Scratchpad"));
 const ForecastTracker = lazy(() => import("./weather/ForecastTracker"));
 const Outings = lazy(() => import("./Outings"));
 const FlowBudget = lazy(() => import("./budget/FlowBudget"));
@@ -417,6 +419,7 @@ function AuthenticatedSession({
   activeUser: User;
   setActiveWorkspaceApp: (app: WorkspaceApp) => void;
 }) {
+  const [padOpen, openPad] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(
     () => getSessionIdFromUrl() ?? readSessionId(),
   );
@@ -1124,7 +1127,18 @@ function AuthenticatedSession({
           </div>
         </div>
         <div className="header-utilities">
-          <span role="status">{writeStatus}</span>{" "}
+          <span role="status">{writeStatus}</span>
+          <button type="button" className="scratch-open" aria-haspopup="dialog"
+            disabled={!canReadSharedCollections}
+            onClick={() => openPad(true)}>
+            <NotebookPen size={17} aria-hidden /> Scratchpad
+          </button>
+          {padOpen && sessionId && canReadSharedCollections && (
+            <Suspense fallback={<small>Opening scratchpad…</small>}>
+              <Scratchpad sessionId={sessionId} uid={activeUser.uid}
+                profile={activeProfile} close={() => openPad(false)} />
+            </Suspense>
+          )}
           <button
             className="share-session-button"
             onClick={async () => {

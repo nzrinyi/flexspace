@@ -1,0 +1,52 @@
+import { test, expect, type Page } from "@playwright/test";
+async function open(page: Page) {
+  await page.getByRole("button", { name: "Scratchpad", exact: true }).click();
+  const notes = page.getByRole("textbox", { name: "Shared notes" });
+  await expect(notes).toHaveAttribute("contenteditable", "true", {
+    timeout: 15000,
+  });
+  return notes;
+}
+test("partners share formatted notes, recover a failed save and keep edits across profiles", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90000);
+  await context.route("https://**/*", (r) => r.abort());
+  await page.goto("/?session=board&cloudTest=1&testUser=nick");
+  await page.getByRole("button", { name: "Nick", exact: true }).click();
+  const first = await open(page);
+  await first.pressSequentially("Compare cargo space");
+  await first.press("Control+a");
+  await page.getByRole("button", { name: "Bold", exact: true }).click();
+  await expect(first.locator("strong")).toHaveText("Compare cargo space");
+  await expect(page.getByRole("dialog")).toContainText("Saved · Nick");
+  const second = await context.newPage();
+  await second.goto("/?session=board&cloudTest=1&testUser=emily");
+  await second.getByRole("button", { name: "Emily", exact: true }).click();
+  const other = await open(second);
+  await expect(other.locator("strong")).toHaveText("Compare cargo space");
+  await other.press("Control+End");
+  await other.press("Enter");
+  await other.pressSequentially("Try car seats");
+  await expect(first).toContainText("Try car seats");
+  await page.evaluate(() => {
+    (window as any).__failCloudWrite = true;
+  });
+  await first.press("Control+End");
+  await first.pressSequentially(" Friday");
+  await expect(page.getByRole("dialog")).toContainText("Not synced");
+  await page.evaluate(() => {
+    (window as any).__failCloudWrite = false;
+  });
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(other).toContainText("Friday");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: "Emily", exact: true }).click();
+  await expect(await open(page)).toContainText("Friday");
+  expect(
+    await page
+      .getByRole("dialog")
+      .evaluate((d) => d.scrollWidth <= d.clientWidth),
+  ).toBe(true);
+});
