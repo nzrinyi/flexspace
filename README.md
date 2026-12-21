@@ -205,3 +205,11 @@ node collect.js --dry-run
 ## Install Little Outings and EWO
 
 Open [Little Outings](https://flexspace-1.web.app/outings/) and [EWO](https://flexspace-1.web.app/weather/) separately in the phone browser. For each app, choose Share → Add to Home Screen in Safari on iPhone (keep Open as Web App enabled), or ⋮ → Add to Home screen → Install in Chrome on Android. Launch each icon once while connected so the app and its public data can be cached. Previously viewed information may be stale offline. Clearing site data or device storage pressure can remove the cache.
+
+### EWO daily notifications
+
+On each phone open EWO → Settings → Daily notification, choose an Ottawa time and readings, then Save and grant permission. On iPhone or iPad use the installed Home Screen app (iOS or iPadOS 16.4+). Turn the switch off and save to remove the subscription. No GitHub token is needed.
+
+The EWO daily notifications workflow initializes VAPID credentials once using the existing Admin service account. Manual dispatch initializes and checks the live Open-Meteo feed without sending. Keep ewo_private and ewo_delivery server-only. The browser reads the public key from ewo_config/push. Firebase anonymous authentication associates each browser with its own ewo_devices document.
+
+Scheduled runs check twice hourly and can wait up to three hours for an upcoming reminder, rechecking the Ottawa clock while waiting. GitHub Actions is best effort. Late runs can catch up for two hours. The sender records a daily claim before delivery and expires queued messages after one hour. Delivery still depends on the browser, network, OS permissions and Focus settings. The forecast uses current conditions and full-day precipitation totals, which include snow as liquid equivalent.

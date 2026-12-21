@@ -30,7 +30,8 @@ self.addEventListener("fetch", (event) => {
   const navigation =
     req.mode === "navigate" &&
     (/^\/(weather|outings)\/?$/.test(url.pathname) ||
-      (url.pathname === "/" && ["outings", "weather"].includes(url.searchParams.get("app"))));
+      (url.pathname === "/" &&
+        ["outings", "weather"].includes(url.searchParams.get("app"))));
   if (!navigation && !files.includes(url.pathname)) return;
   event.respondWith(
     (async () => {
@@ -47,6 +48,36 @@ self.addEventListener("fetch", (event) => {
       } catch {
         return (await cache.match(key)) || Response.error();
       }
+    })(),
+  );
+});
+
+self.addEventListener("push", (event) => {
+  const { body, date } = event.data.json();
+  event.waitUntil(
+    self.registration.showNotification("EWO · Ottawa", {
+      body,
+      icon: "/ewo-192.png",
+      tag: "ewo-daily-" + date,
+      data: { app: "weather" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  if (event.notification.data?.app !== "weather") return;
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      const weather = windows.find(
+        (client) => new URL(client.url).pathname === "/weather/",
+      );
+      if (weather) return weather.focus();
+      return self.clients.openWindow("/weather/");
     })(),
   );
 });

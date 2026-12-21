@@ -1,3 +1,4 @@
+import { useDailyPush } from "./DailyPush";
 import { comparisonDay } from "./watch";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -56,6 +57,7 @@ function relative(t: string | undefined, now: number) {
 }
 export default function ForecastTracker({ back }: { back: () => void }) {
   useInstall("weather");
+  const push = useDailyPush();
   const [decimals, setDecimals] = useState(
     () => localStorage.ewoDecimals === "true",
   );
@@ -182,6 +184,7 @@ export default function ForecastTracker({ back }: { back: () => void }) {
               const dialog = modal.current!;
               const form = dialog.querySelector("form")!;
               form.reset();
+              push.reset();
               form.querySelector<HTMLInputElement>('[name="token"]')!.value =
                 localStorage.outingToken || "";
               form.querySelector<HTMLInputElement>('[name="repo"]')!.value =
@@ -306,6 +309,9 @@ export default function ForecastTracker({ back }: { back: () => void }) {
         </WeatherFormat.Provider>
         <dialog
           ref={modal}
+          onCancel={(e) => {
+            if (push.saving) e.preventDefault();
+          }}
           onClose={(e) => {
             e.currentTarget.querySelector("form")?.reset();
             e.currentTarget.querySelectorAll("details").forEach((section) => {
@@ -313,27 +319,35 @@ export default function ForecastTracker({ back }: { back: () => void }) {
             });
           }}
         >
-          <form noValidate
+          <form
+            noValidate
             onKeyDown={(e) => {
               if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
                 e.preventDefault();
                 e.currentTarget.requestSubmit();
               }
             }}
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
+              if (push.saving) return;
               const data = new FormData(e.currentTarget);
               const manual =
                 (e.nativeEvent as SubmitEvent).submitter?.id === "ewo-refresh";
               const advanced = e.currentTarget.querySelector("#ewo-advanced");
               if (advanced?.hasAttribute("open")) {
-                const repo = e.currentTarget.querySelector<HTMLInputElement>('[name="repo"]')!;
+                const repo =
+                  e.currentTarget.querySelector<HTMLInputElement>(
+                    '[name="repo"]',
+                  )!;
                 if (!repo.reportValidity()) return;
-                const token = String(data.get("token")).trim();
+
                 if (manual && !e.currentTarget.reportValidity()) return;
-                localStorage.outingRepo = repo.value.trim();
-                localStorage.outingToken = token;
               } else if (manual) return;
+              if (!(await push.save())) return;
+              if (advanced?.hasAttribute("open")) {
+                localStorage.outingRepo = String(data.get("repo")).trim();
+                localStorage.outingToken = String(data.get("token")).trim();
+              }
               const showDecimals = data.has("decimals");
               localStorage.ewoDecimals = String(showDecimals);
               setDecimals(showDecimals);
@@ -350,14 +364,15 @@ export default function ForecastTracker({ back }: { back: () => void }) {
               />
               Show decimals
             </label>
+            {push.controls}
             <details id="ewo-advanced" className="wt-settings-section">
               <summary>Advanced</summary>
               <h3>Manual refresh</h3>
               <p>
-                Scheduled forecasts run automatically. To request a new snapshot,
-                use a GitHub token with Actions write access. Refresh credentials
-                are shared with Little Outings and stored unencrypted in this
-                browser. Use a trusted device.
+                Scheduled forecasts run automatically. To request a new
+                snapshot, use a GitHub token with Actions write access. Refresh
+                credentials are shared with Little Outings and stored
+                unencrypted in this browser. Use a trusted device.
               </p>
               <label>
                 Repository
@@ -369,14 +384,13 @@ export default function ForecastTracker({ back }: { back: () => void }) {
               </label>
               <label>
                 GitHub token
-                <input
-                  type="password"
-                  name="token"
-                  required
-                  pattern=".*\S.*"
-                />
+                <input type="password" name="token" required pattern=".*\S.*" />
               </label>
-              <button id="ewo-refresh" type="submit" disabled={busy}>
+              <button
+                id="ewo-refresh"
+                type="submit"
+                disabled={busy || push.saving}
+              >
                 <RefreshCw size={16} className={busy ? "wt-spin" : ""} />
                 {busy ? "Refreshing…" : "Save & refresh"}
               </button>
@@ -385,17 +399,27 @@ export default function ForecastTracker({ back }: { back: () => void }) {
               <summary>Weather sources</summary>
               <p>
                 Environment and Climate Change Canada,{" "}
-                <a href="https://open-meteo.com/">Open-Meteo</a>, WeatherAPI.com,
-                OpenWeather and <a href="https://www.met.no/en">MET Norway</a>{" "}
-                (aggregated daily under{" "}
-                <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
+                <a href="https://open-meteo.com/">Open-Meteo</a>,
+                WeatherAPI.com, OpenWeather and{" "}
+                <a href="https://www.met.no/en">MET Norway</a> (aggregated daily
+                under{" "}
+                <a href="https://creativecommons.org/licenses/by/4.0/">
+                  CC BY 4.0
+                </a>
+                ).
               </p>
             </details>
             <div className="wt-line">
-              <button type="button" onClick={() => modal.current?.close()}>
+              <button
+                type="button"
+                disabled={push.saving}
+                onClick={() => modal.current?.close()}
+              >
                 Cancel
               </button>
-              <button className="wt-refresh">Save</button>
+              <button className="wt-refresh" disabled={push.saving}>
+                {push.saving ? "Saving…" : "Save"}
+              </button>
             </div>
           </form>
         </dialog>
