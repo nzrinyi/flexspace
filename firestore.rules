@@ -140,6 +140,25 @@ service cloud.firestore {
     match /weather_snapshots/{snapshotId} { allow read: if true; }
     match /weather_actuals/{date} { allow read: if true; }
     match /weather_sync_status/{id} { allow read: if true; }
+    match /ewo_config/push { allow get: if true; }
+    match /ewo_devices/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function validDevice(d) {
+        return d.keys().hasOnly(['subscription','time','fields','enabledAt'])
+          && d.enabledAt == request.time
+          && d.time is string && d.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+          && d.fields is list && d.fields.size() > 0 && d.fields.size() <= 7
+          && d.fields.hasOnly(['feels','temp','highLow','chance','amount','snow','wind'])
+          && d.subscription.keys().hasOnly(['endpoint','keys'])
+          && d.subscription.endpoint is string && d.subscription.endpoint.size() < 2048
+          && d.subscription.endpoint.matches('https://.+')
+          && d.subscription.keys.keys().hasOnly(['p256dh','auth'])
+          && d.subscription.keys.p256dh is string && d.subscription.keys.p256dh.size() == 87
+          && d.subscription.keys.auth is string && d.subscription.keys.auth.size() == 22;
+      }
+      allow get, delete: if owner();
+      allow create, update: if owner() && validDevice(request.resource.data);
+    }
     match /events/{eventId} { allow read: if true; }
     match /sync_status/{sourceId} { allow read: if true; }
     function fbSignedIn() { return request.auth != null; }

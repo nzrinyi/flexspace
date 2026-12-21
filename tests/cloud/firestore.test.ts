@@ -113,3 +113,25 @@ test("invalid budget documents and destructive deletes remain rejected", async (
     ),
   );
 });
+test("EWO devices are owner-only and sender keys stay private", async () => {
+  const a = context("phone"),
+    b = context("other");
+  const ref = doc(a, "ewo_devices/phone");
+  const data = {
+    time: "07:00",
+    fields: ["feels", "chance"],
+    enabledAt: serverTimestamp(),
+    subscription: {
+      endpoint: "https://fcm.googleapis.com/example",
+      keys: { auth: "x".repeat(22), p256dh: "a".repeat(87) },
+    },
+  };
+  await setDoc(ref, data);
+  assert.ok((await getDoc(ref)).exists());
+  await assertFails(getDoc(doc(b, "ewo_devices/phone")));
+  await assertFails(setDoc(doc(b, "ewo_devices/phone"), data));
+  await assertFails(getDocs(collection(a, "ewo_devices")));
+  await assertFails(getDoc(doc(a, "ewo_private/vapid")));
+  await assertFails(setDoc(doc(a, "ewo_config/push"), { publicKey: "x" }));
+  await assertFails(setDoc(ref, { ...data, time: "27:15" }));
+});

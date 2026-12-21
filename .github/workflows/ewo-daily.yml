@@ -1,0 +1,25 @@
+name: EWO daily notifications
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: ewo-daily
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 195
+    defaults:
+      run:
+        working-directory: weather-collector
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: node notify.js ${{ github.event_name == 'workflow_dispatch' && '--check' || '' }}
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

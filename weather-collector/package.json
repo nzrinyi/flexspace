@@ -1,1 +1,1 @@
-{"name":"ottawa-forecast-collector","private":true,"type":"module","scripts":{"start":"node collect.js","test":"node --test"},"dependencies":{"firebase-admin":"^14.6.0"}}
+{"name":"ottawa-forecast-collector","private":true,"type":"module","scripts":{"start":"node collect.js","test":"node --test"},"dependencies":{"firebase-admin":"^14.6.0","web-push":"^4.0.0"}}
