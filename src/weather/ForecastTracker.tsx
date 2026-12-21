@@ -178,13 +178,18 @@ export default function ForecastTracker({ back }: { back: () => void }) {
           <button
             title="EWO settings"
             aria-label="EWO settings"
-            onClick={() => modal.current?.showModal()}
+            onClick={() => {
+              const dialog = modal.current!;
+              const form = dialog.querySelector("form")!;
+              form.reset();
+              form.querySelector<HTMLInputElement>('[name="token"]')!.value =
+                localStorage.outingToken || "";
+              form.querySelector<HTMLInputElement>('[name="repo"]')!.value =
+                localStorage.outingRepo || "nzrinyi/flexspace";
+              dialog.showModal();
+            }}
           >
             <Settings size={18} />
-          </button>
-          <button disabled={busy} className="wt-refresh" onClick={refresh}>
-            <RefreshCw size={16} className={busy ? "wt-spin" : ""} />
-            Refresh
           </button>
         </div>
         <header>
@@ -274,7 +279,7 @@ export default function ForecastTracker({ back }: { back: () => void }) {
             <div className="wt-panel">
               {latest === undefined && !error
                 ? "Loading forecasts…"
-                : "Waiting for the first forecast. Refresh to request a snapshot."}
+                : "Waiting for the first scheduled forecast."}
             </div>
           ) : tab === 0 ? (
             <Compare
@@ -299,37 +304,41 @@ export default function ForecastTracker({ back }: { back: () => void }) {
             <Scoreboard history={history} actuals={actuals} today={today} />
           )}
         </WeatherFormat.Provider>
-        <footer>
-          Ottawa local time · Environment and Climate Change Canada ·{" "}
-          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-            Open-Meteo
-          </a>
-          {" · "}{" "}
-          <a href="https://www.met.no/en" target="_blank" rel="noreferrer">
-            MET Norway
-          </a>{" "}
-          (daily aggregation,{" "}
-          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)
-        </footer>
         <dialog
           ref={modal}
-          onClose={(e) => e.currentTarget.querySelector("form")?.reset()}
+          onClose={(e) => {
+            e.currentTarget.querySelector("form")?.reset();
+            e.currentTarget.querySelectorAll("details").forEach((section) => {
+              section.open = false;
+            });
+          }}
         >
-          <form
+          <form noValidate
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+                e.preventDefault();
+                e.currentTarget.requestSubmit();
+              }
+            }}
             onSubmit={(e) => {
               e.preventDefault();
               const data = new FormData(e.currentTarget);
+              const manual =
+                (e.nativeEvent as SubmitEvent).submitter?.id === "ewo-refresh";
+              const advanced = e.currentTarget.querySelector("#ewo-advanced");
+              if (advanced?.hasAttribute("open")) {
+                const repo = e.currentTarget.querySelector<HTMLInputElement>('[name="repo"]')!;
+                if (!repo.reportValidity()) return;
+                const token = String(data.get("token")).trim();
+                if (manual && !e.currentTarget.reportValidity()) return;
+                localStorage.outingRepo = repo.value.trim();
+                localStorage.outingToken = token;
+              } else if (manual) return;
               const showDecimals = data.has("decimals");
               localStorage.ewoDecimals = String(showDecimals);
               setDecimals(showDecimals);
-              localStorage.outingRepo = String(data.get("repo")).trim();
-              localStorage.outingToken = String(data.get("token")).trim();
               modal.current?.close();
-              if (
-                localStorage.outingToken &&
-                (e.nativeEvent as SubmitEvent).submitter?.id === "ewo-refresh"
-              )
-                void refresh();
+              if (manual) void refresh();
             }}
           >
             <h2>EWO settings</h2>
@@ -341,38 +350,52 @@ export default function ForecastTracker({ back }: { back: () => void }) {
               />
               Show decimals
             </label>
-            <h3>Manual refresh</h3>
-            <p>
-              Scheduled forecasts run automatically. To request a new snapshot,
-              use a GitHub token with Actions write access. Refresh credentials
-              are shared with Little Outings and stored unencrypted in this
-              browser. Use a trusted device.
-            </p>
-            <label>
-              Repository
-              <input
-                name="repo"
-                required
-                pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+"
-                defaultValue={localStorage.outingRepo || "nzrinyi/flexspace"}
-              />
-            </label>
-            <label>
-              GitHub token
-              <input
-                type="password"
-                name="token"
-                defaultValue={localStorage.outingToken}
-              />
-            </label>
+            <details id="ewo-advanced" className="wt-settings-section">
+              <summary>Advanced</summary>
+              <h3>Manual refresh</h3>
+              <p>
+                Scheduled forecasts run automatically. To request a new snapshot,
+                use a GitHub token with Actions write access. Refresh credentials
+                are shared with Little Outings and stored unencrypted in this
+                browser. Use a trusted device.
+              </p>
+              <label>
+                Repository
+                <input
+                  name="repo"
+                  required
+                  pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+"
+                />
+              </label>
+              <label>
+                GitHub token
+                <input
+                  type="password"
+                  name="token"
+                  required
+                  pattern=".*\S.*"
+                />
+              </label>
+              <button id="ewo-refresh" type="submit" disabled={busy}>
+                <RefreshCw size={16} className={busy ? "wt-spin" : ""} />
+                {busy ? "Refreshing…" : "Save & refresh"}
+              </button>
+            </details>
+            <details className="wt-settings-section">
+              <summary>Weather sources</summary>
+              <p>
+                Environment and Climate Change Canada,{" "}
+                <a href="https://open-meteo.com/">Open-Meteo</a>, WeatherAPI.com,
+                OpenWeather and <a href="https://www.met.no/en">MET Norway</a>{" "}
+                (aggregated daily under{" "}
+                <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
+              </p>
+            </details>
             <div className="wt-line">
               <button type="button" onClick={() => modal.current?.close()}>
                 Cancel
               </button>
               <button className="wt-refresh">Save</button>
-              <button id="ewo-refresh" disabled={busy}>
-                Save & refresh
-              </button>
             </div>
           </form>
         </dialog>

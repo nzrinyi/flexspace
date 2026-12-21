@@ -147,17 +147,23 @@
   padding: clamp(14px, 2vw, 28px);
   box-shadow: 0 6px 25px #123f4506;
 }
-.wt p,
-.wt footer {
+.wt p {
   color: #526966;
   font-size: 14px;
 }
-.wt footer {
-  margin-top: 20px;
-  font-size: 12px;
+.wt-settings-section {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
 }
-.wt footer a {
-  color: inherit;
+.wt-settings-section summary {
+  color: var(--sea);
+  font-weight: 600;
+}
+.wt-settings-section a {
+  color: var(--sea);
+}
+.wt-settings-section + .wt-line {
+  margin-top: 12px;
 }
 .wt-scroll,
 .wt-strip {
