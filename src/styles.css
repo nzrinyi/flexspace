@@ -2807,6 +2807,14 @@ button {
   .app-header {
     gap: 8px 12px;
   }
+  .app-header .brand-status {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .app-header .flex-back {
+    margin-right: auto;
+  }
   .app-header .profile-switcher {
     margin-left: auto;
   }

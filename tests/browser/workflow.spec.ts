@@ -308,3 +308,23 @@ test("close recommendations foreground Similar fit and trade-offs instead of poi
     "Recommendation / 100",
   );
 });
+
+test("CarMatch and FlowBudget return controls stay at the top left on small phones", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile);
+  await page.setViewportSize({ width: 320, height: 740 });
+  const back = page.getByRole("button", { name: "Flex Space", exact: true });
+  for (const heading of [".app-header", ".flow-topbar"]) {
+    await expect(page.locator(heading)).toBeVisible();
+    const box = await back.boundingBox();
+    expect(box!.x).toBeLessThan(32);
+    expect(box!.y).toBeLessThan(48);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await back.tap();
+    await expect(page.getByText("Choose an app", { exact: true })).toBeVisible();
+    if (heading === ".app-header")
+      await page.getByRole("button", { name: /FlowBudget/ }).click();
+  }
+});

@@ -1246,7 +1246,13 @@
     top: 0;
     z-index: 15;
   }
+  .flow-topbar .flex-back {
+    order: -1;
+    margin-right: auto;
+  }
   .flow-topbar-actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
     gap: 6px;
   }
   .flow-topbar .flow-button {
@@ -2189,9 +2195,4 @@
   background: #fff1ef;
   padding: 12px;
   border-radius: 7px;
-}
-.flow-privacy {
-  display: block;
-  color: #536579;
-  line-height: 1.5;
 }

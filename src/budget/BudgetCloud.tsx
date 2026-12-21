@@ -36,9 +36,11 @@ function legacyBudget() {
 export function BudgetCloud({
   children,
   onSwitchApp,
+  onReturn,
 }: {
   children: (view: CloudView) => ReactNode;
   onSwitchApp: () => void;
+  onReturn: () => void;
 }) {
   const [uid, setUid] = useState("");
   const [items, setItems] = useState<BudgetReference[] | null>(null);
@@ -255,6 +257,9 @@ export function BudgetCloud({
         <FlexBack onClick={onSwitchApp} />
         <h1>Opening your cloud budgets…</h1>
         <p>Connecting to Firestore.</p>
+        <button className="flow-button" onClick={onReturn}>
+          Return to my budget
+        </button>
       </div>
     );
   if (!manager && budget)
@@ -429,6 +434,9 @@ export function BudgetCloud({
           </section>
         </div>
       )}
+      <button className="flow-button" disabled={busy} onClick={onReturn}>
+        Return to my budget
+      </button>
       <p className="flow-help">
         Changes save automatically to Firestore. Open this app on any device to
         use the same budgets.

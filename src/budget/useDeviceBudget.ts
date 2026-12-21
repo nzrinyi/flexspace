@@ -1,12 +1,6 @@
-import { useContext } from "react";
-import { BudgetStoreContext } from "../../src/budget/BudgetStoreContext";
 import { useEffect, useRef, useState } from "react";
-import {
-  emptyBudget,
-  validateBudget,
-  type BudgetData,
-} from "../../src/budget/model";
-export const BUDGET_KEY = "flexspace.flowbudget.v1";
+import { emptyBudget, validateBudget, type BudgetData } from "./model";
+export const BUDGET_KEY = "flexspace.flowbudget.device.v1";
 function load() {
   try {
     const raw = localStorage.getItem(BUDGET_KEY);
@@ -22,7 +16,7 @@ function load() {
     };
   }
 }
-function useLegacyBudget() {
+export function useDeviceBudget() {
   const initial = useRef<ReturnType<typeof load> | null>(null);
   if (!initial.current) initial.current = load();
   const [data, setData] = useState(initial.current.data),
@@ -94,10 +88,4 @@ function useLegacyBudget() {
     canUndo,
     undo,
   };
-}
-
-export function useBudget() {
-  const cloud = useContext(BudgetStoreContext);
-  const local = useLegacyBudget();
-  return cloud ?? local;
 }

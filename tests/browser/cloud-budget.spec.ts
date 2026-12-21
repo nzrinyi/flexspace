@@ -2,8 +2,6 @@ import { test, expect, type Page } from "@playwright/test";
 import { emptyBudget, TODAY } from "../../src/budget/model";
 async function nav(page: Page, name: string) {
   await page.locator(".flow-app").waitFor();
-  const reveal = page.getByText("Show names", { exact: true });
-  if (await reveal.isVisible()) await reveal.click();
   const toggle = page.getByRole("button", {
     name: "Toggle budgeting menu",
     exact: true,
@@ -26,7 +24,6 @@ async function create(page: Page, name: string) {
   await expect(
     page.getByRole("heading", { name: "Your monthly budget.", exact: true }),
   ).toBeVisible();
-  await page.getByText("Show names", { exact: true }).click();
 }
 async function account(page: Page, name: string, amount = "1000") {
   await page
@@ -43,6 +40,9 @@ async function account(page: Page, name: string, amount = "1000") {
 test.beforeEach(async ({ page }) => {
   await page.route("https://**/*", (r) => r.abort());
   await page.goto("/?app=budget&cloudTest=1");
+  await page
+    .getByRole("button", { name: "Sample budget", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Budget manager", exact: true }),
   ).toBeVisible();
@@ -68,6 +68,12 @@ test("cloud budgets are separate, survive reloads and do not write a local budge
     await page.evaluate(() => localStorage.getItem("flexspace.flowbudget.v1")),
   ).toBeNull();
   await page.reload();
+  await nav(page, "Accounts");
+  await expect(page.getByText("Household cash")).toHaveCount(0);
+  await expect(page.locator(".flow-footer")).toContainText("Sample budget");
+  await page
+    .getByRole("button", { name: "Sample budget", exact: true })
+    .click();
   await nav(page, "Accounts");
   await expect(
     page.getByRole("heading", { name: "Household cash", exact: true }),
@@ -117,10 +123,12 @@ test("another device opens the same budget normally, syncs updates, and preserve
   const wife = await context.newPage();
   await wife.route("https://**/*", (r) => r.abort());
   await wife.goto("/?app=budget&cloudTest=1&testUser=wife");
+  await wife
+    .getByRole("button", { name: "Sample budget", exact: true })
+    .click();
   await expect(
     wife.getByRole("heading", { name: "Your monthly budget.", exact: true }),
   ).toBeVisible();
-  await wife.getByText("Show names", { exact: true }).click();
   expect(wife.url()).not.toContain("budget-invite");
   await wife
     .getByRole("button", { name: "＋ Add transaction", exact: true })
@@ -176,6 +184,9 @@ test("an existing browser budget migrates to Firestore and remains recoverable a
     localStorage.setItem("flexspace.flowbudget.v1", JSON.stringify(d));
   }, data);
   await page.reload();
+  await page
+    .getByRole("button", { name: "Sample budget", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Your monthly budget.", exact: true }),
   ).toBeVisible();
@@ -184,6 +195,9 @@ test("an existing browser budget migrates to Firestore and remains recoverable a
     page.getByRole("heading", { name: "Existing household", exact: true }),
   ).toBeVisible();
   await page.reload();
+  await page
+    .getByRole("button", { name: "Sample budget", exact: true })
+    .click();
   await nav(page, "Accounts");
   await expect(
     page.getByRole("heading", { name: "Existing household", exact: true }),
