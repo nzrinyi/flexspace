@@ -43,6 +43,7 @@ test.beforeEach(async ({ page }) => {
       exact: true,
     }),
   ).toBeVisible();
+  await page.getByText("Show names", { exact: true }).click();
   await nav(page, "Overview");
 });
 test("personal budget launches without Firebase or demo controls", async ({
@@ -76,6 +77,7 @@ test("account and transaction persist, monthly budgets and reports reflect real 
     .click();
   await expect(page.locator(".flow-stats").first()).toContainText("$974.50");
   await page.reload();
+  await page.getByText("Show names", { exact: true }).click();
   await nav(page, "Overview");
   await expect(page.locator(".flow-stats").first()).toContainText("$974.50");
   await nav(page, "Monthly budget");
@@ -311,6 +313,7 @@ test("another tab updates balances without discarding an open transaction draft"
   const other = await context.newPage();
   await other.route("https://**/*", (route) => route.abort());
   await other.goto("/?app=budget");
+  await other.getByText("Show names", { exact: true }).click();
   await other
     .getByRole("button", { name: "＋ Add transaction", exact: true })
     .click();
@@ -376,6 +379,7 @@ test("private preload links are consumed locally and unknown starting balances n
   ).toBeVisible();
   expect(page.url()).not.toContain("#");
   await page.reload();
+  await page.getByText("Show names", { exact: true }).click();
   await nav(page, "Overview");
   await expect(
     page.getByRole("heading", { name: "Add your actual starting balance" }),
@@ -566,6 +570,7 @@ test("saved what-if projections persist without changing real transactions or ba
     ),
   ).toBe(false);
   await page.reload();
+  await page.getByText("Show names", { exact: true }).click();
   await nav(page, "Overview");
   await nav(page, "Scenarios & projections");
   await expect(page.getByLabel("Scenario name", { exact: true })).toHaveValue(
@@ -615,6 +620,7 @@ test("monthly income follows fortnightly pay dates instead of a fixed two-pay ta
     { key: KEY, preset },
   );
   await page.reload();
+  await page.getByText("Show names", { exact: true }).click();
   await nav(page, "Overview");
   await nav(page, "Monthly budget");
   await page.getByLabel("Budget month", { exact: true }).fill("2026-12");
@@ -683,6 +689,7 @@ test("default page is a grouped editable household budget with accurate totals",
     { key: KEY, preset },
   );
   await page.reload();
+  await page.getByText("Show names", { exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Your monthly budget.", exact: true }),
   ).toBeVisible();
@@ -803,6 +810,7 @@ test("main budget shows new savings milestones separately from existing balances
     { key: KEY, preset },
   );
   await page.reload();
+  await page.getByText("Show names", { exact: true }).click();
   const outlook = page.getByRole("region", {
     name: "Savings outlook",
     exact: true,
@@ -878,6 +886,7 @@ test("reports dashboard shows cards, opens calendar activity and saves its widge
     { key: KEY, preset },
   );
   await page.reload();
+  await page.getByText("Show names", { exact: true }).click();
   await nav(page, "Reports");
   await expect(
     page.getByRole("heading", { name: "Reports dashboard", exact: true }),
@@ -917,6 +926,7 @@ test("reports dashboard shows cards, opens calendar activity and saves its widge
     page.getByRole("heading", { name: "Transaction calendar", exact: true }),
   ).toHaveCount(0);
   await page.reload();
+  await page.getByText("Show names", { exact: true }).click();
   await nav(page, "Reports");
   await expect(
     page.getByRole("heading", { name: "Transaction calendar", exact: true }),

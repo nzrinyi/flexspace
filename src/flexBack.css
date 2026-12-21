@@ -1,0 +1,27 @@
+#root button.flex-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 9px;
+  min-height: 44px;
+  padding: 10px 15px;
+  background: white;
+  color: #193f46;
+  border: 1px solid #dee6df;
+  border-radius: 14px;
+  font: 600 14px system-ui;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+}
+#root button.flex-back:hover {
+  border-color: #145951;
+}
+@media (max-width: 680px) {
+  #root button.flex-back {
+    gap: 4px;
+    padding: 8px;
+    font-size: 13px;
+  }
+}

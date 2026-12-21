@@ -2166,10 +2166,6 @@ a {
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-.app-name:hover {
-  text-decoration: underline;
-  text-underline-offset: 5px;
-}
 .app-selector-shell {
   min-height: 100vh;
   display: grid;

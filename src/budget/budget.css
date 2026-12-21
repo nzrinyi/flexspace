@@ -232,6 +232,7 @@
   min-width: 0;
 }
 .flow-topbar {
+  flex-wrap: wrap;
   min-height: 82px;
   padding: 18px 38px;
   border-bottom: 1px solid var(--flow-line);
@@ -2188,4 +2189,9 @@
   background: #fff1ef;
   padding: 12px;
   border-radius: 7px;
+}
+.flow-privacy {
+  display: block;
+  color: #536579;
+  line-height: 1.5;
 }

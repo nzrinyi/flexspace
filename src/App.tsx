@@ -1,3 +1,4 @@
+import { FlexBack } from "./FlexBack";
 import { recommendationLabel, fitSummary } from "./domain/recommendations";
 import {
   FormEvent,
@@ -246,7 +247,8 @@ function App() {
   const requestedBudget =
     new URLSearchParams(window.location.search).get("app") === "budget";
   const route = location.pathname.split("/")[1] || new URLSearchParams(location.search).get("app");
-  const activeWorkspaceApp: WorkspaceApp =
+  const [selection, selectApp] = useState<WorkspaceApp>();
+  const activeWorkspaceApp: WorkspaceApp = selection ?? (
     route === "weather"
       ? "Weather"
       : route === "outings"
@@ -261,7 +263,7 @@ function App() {
                 "AppSelection",
               ].includes(workspaceApp)
             ? workspaceApp
-            : "AppSelection";
+            : "AppSelection");
   function setActiveWorkspaceApp(app: WorkspaceApp) {
     const url = new URL(window.location.href);
     url.pathname = "/";
@@ -270,6 +272,7 @@ function App() {
     else if (app === "Weather") url.searchParams.set("app", "weather");
     else url.searchParams.delete("app");
     window.history.replaceState({}, "", url.pathname + url.search);
+    selectApp(app);
     saveWorkspaceApp(app);
   }
 
@@ -335,9 +338,7 @@ function App() {
           >
             Retry connection
           </button>
-          <button onClick={() => setActiveWorkspaceApp("AppSelection")}>
-            Choose another app
-          </button>
+          <FlexBack onClick={() => setActiveWorkspaceApp("AppSelection")} />
           <details>
             <summary>Connection details</summary>
             <p>{authFailureMessage}</p>
@@ -373,7 +374,7 @@ function AppSelectionPage({
             <p className="eyebrow">Workspace</p>
             <h2>Choose an app</h2>
           </div>
-          <span>Use the app menu to switch at any time.</span>
+          <span>Use the Flex Space button to return here.</span>
         </div>
         <div className="app-tiles">
           <button type="button" onClick={() => onSelectApp("CarMatch")}>
@@ -1105,14 +1106,8 @@ function AuthenticatedSession({
       <section className="hero card app-header">
         <div className="hero-topline">
           <div className="brand-status">
-            <button
-              className="app-name"
-              type="button"
-              onClick={() => setActiveWorkspaceApp("AppSelection")}
-              aria-label="Switch app"
-            >
-              CarMatch ▾
-            </button>
+            <FlexBack onClick={() => setActiveWorkspaceApp("AppSelection")} />
+            <span className="app-name">CarMatch</span>
             <SessionStatusIcon status={sessionStatus} />
           </div>
           <div className="profile-switcher" aria-label="User profile selector">

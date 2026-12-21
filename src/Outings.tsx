@@ -1,3 +1,4 @@
+import { FlexBack } from "./FlexBack";
 import { Settings, RefreshCw } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -424,7 +425,7 @@ export default function Outings({ back }: { back: () => void }) {
     <div className="out">
       <div className="ow">
         <div className="obar">
-          <button onClick={back}>‹ Flex Space</button>
+          <FlexBack onClick={back} />
           <small>{ago(latest || "", now)}</small>
           <button
             className="tool-icon"

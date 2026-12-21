@@ -1,3 +1,5 @@
+import { privateView, originalEditor } from "./privacy";
+import { FlexBack } from "../FlexBack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BudgetEditor, type Editor } from "./BudgetForms";
 import { Scenarios } from "./Scenarios";
@@ -65,13 +67,18 @@ function BudgetWorkspace({
   onSwitchApp: () => void;
   cloudView: CloudView;
 }) {
-  const store = useBudget(),
-    data = store.data;
+  const store = useBudget();
+  const original = store.data;
+  const [hidden, hide] = useState(true);
+  const data = useMemo(
+    () => (hidden ? privateView(original) : original),
+    [hidden, original],
+  );
   const latestStore = useRef(store);
   latestStore.current = store;
   const [view, setView] = useState<View>("budget"),
     [month, setMonth] = useState(TODAY().slice(0, 7)),
-    [editor, setEditor] = useState<Editor | null>(null),
+    [editor, changeEditor] = useState<Editor | null>(null),
     [message, setMessage] = useState(""),
     [error, setError] = useState(""),
     [menuOpen, setMenuOpen] = useState(false);
@@ -119,6 +126,18 @@ function BudgetWorkspace({
   const fmt = (n: number) => money(n, data.currency),
     accountName = (id: string) =>
       data.accounts.find((a) => a.id === id)?.name ?? "Account";
+  function setEditor(next: Editor | null) {
+    if (next && hidden && next.kind !== "restore") {
+      if (
+        (original.accounts.length > 0 || next.kind === "category") &&
+        !window.confirm(
+          "Show original names and notes in this editor? They’ll be hidden again when you close it.",
+        )
+      )
+        return;
+      changeEditor(originalEditor(next, original));
+    } else changeEditor(next);
+  }
   function navigate(next: View) {
     setView(next);
     setMenuOpen(false);
@@ -154,15 +173,20 @@ function BudgetWorkspace({
       return;
     action(() =>
       save(
-        removeRecord(data, kind, id),
+        removeRecord(original, kind, id),
         "Removed. Use Undo to restore the last change.",
       ),
     );
   }
   function exportBackup() {
+    if (
+      hidden &&
+      !confirm("This backup contains original names and notes. Download it?")
+    )
+      return;
     downloadFile(
       `flowbudget-backup-${TODAY()}.json`,
-      JSON.stringify(data, null, 2),
+      JSON.stringify(original, null, 2),
       "application/json",
     );
     setMessage("Backup downloaded. Keep it somewhere safe.");
@@ -264,7 +288,11 @@ function BudgetWorkspace({
             <span aria-hidden="true">◉</span>
             <div>
               <strong>
-                {cloudView.cloud ? cloudView.name : "Yours. On this device."}
+                {cloudView.cloud
+                  ? hidden
+                    ? "Shared budget"
+                    : cloudView.name
+                  : "Yours. On this device."}
               </strong>
               <small>
                 {cloudView.cloud
@@ -281,7 +309,6 @@ function BudgetWorkspace({
           >
             Settings & backups
           </button>
-          <button onClick={onSwitchApp}>↗ Switch app</button>
         </div>
       </aside>
       <div className="flow-main">
@@ -294,9 +321,18 @@ function BudgetWorkspace({
           >
             ☰
           </button>
-          <span className="flow-breadcrumb">
-            Flexspace <span>/</span> FlowBudget
-          </span>
+          <FlexBack onClick={onSwitchApp} />
+          <button
+            className="flow-button"
+            onClick={() => {
+              hide(!hidden);
+              setSearch("");
+              setMessage("");
+              setError("");
+            }}
+          >
+            {hidden ? "Show names" : "Hide names"}
+          </button>
           <div className="flow-topbar-actions">
             {cloudView.cloud && (
               <button
@@ -382,6 +418,12 @@ function BudgetWorkspace({
               </div>
             )}
           </div>
+          {hidden && (
+            <small className="flow-privacy">
+              Names and notes hidden on screen. Amounts and dates are visible.
+              Shared records and backups keep the originals.
+            </small>
+          )}
           {(message || store.canUndo) && (
             <div className="flow-notice" role="status">
               <span>{message}</span>
@@ -587,7 +629,7 @@ function BudgetWorkspace({
                             action(() =>
                               save(
                                 {
-                                  ...data,
+                                  ...original,
                                   skipped: [...data.skipped, item.key],
                                 },
                                 "Occurrence skipped. Undo is available.",
@@ -751,7 +793,12 @@ function BudgetWorkspace({
               <BudgetSheet
                 data={data}
                 month={month}
-                onSave={(next) => save(next, "Monthly plan saved.")}
+                onSave={(next) =>
+                  save(
+                    { ...original, plans: next.plans },
+                    "Monthly plan saved.",
+                  )
+                }
                 onEdit={(category) =>
                   setEditor({ kind: "category", value: category })
                 }
@@ -839,8 +886,8 @@ function BudgetWorkspace({
                               action(() =>
                                 save(
                                   {
-                                    ...data,
-                                    recurring: data.recurring.map((x) =>
+                                    ...original,
+                                    recurring: original.recurring.map((x) =>
                                       x.id === r.id
                                         ? { ...x, active: !x.active }
                                         : x,
@@ -884,7 +931,7 @@ function BudgetWorkspace({
                             action(() =>
                               save(
                                 {
-                                  ...data,
+                                  ...original,
                                   skipped: [...data.skipped, item.key],
                                 },
                                 "Occurrence skipped.",
@@ -918,7 +965,7 @@ function BudgetWorkspace({
                             action(() =>
                               save(
                                 {
-                                  ...data,
+                                  ...original,
                                   skipped: data.skipped.filter(
                                     (k) => k !== key,
                                   ),
@@ -1033,7 +1080,12 @@ function BudgetWorkspace({
             <ReportsDashboard
               data={data}
               month={month}
-              onSave={(next) => save(next, "Reports dashboard saved.")}
+              onSave={(next) =>
+                save(
+                  { ...original, reportWidgets: next.reportWidgets },
+                  "Reports dashboard saved.",
+                )
+              }
               onEditEntry={(entry) =>
                 setEditor({ kind: "entry", value: entry })
               }
@@ -1043,7 +1095,8 @@ function BudgetWorkspace({
           )}
           {view === "scenarios" && (
             <Scenarios
-              data={data}
+              data={original}
+              display={data}
               onSave={(next) => save(next, "Scenario saved.")}
             />
           )}
@@ -1051,7 +1104,16 @@ function BudgetWorkspace({
             <Settings
               key={data.currency + ":" + data.reserveCents}
               data={data}
-              onSave={(next) => save(next, "Settings saved.")}
+              onSave={(next) =>
+                save(
+                  {
+                    ...original,
+                    reserveCents: next.reserveCents,
+                    currency: next.currency,
+                  },
+                  "Settings saved.",
+                )
+              }
               onBackup={exportBackup}
               onRestore={(value) => setEditor({ kind: "restore", value })}
             />
@@ -1080,7 +1142,7 @@ function BudgetWorkspace({
           editor={editor}
           cloud={cloudView.cloud}
           busy={Boolean(store.saving)}
-          data={data}
+          data={original}
           onSave={save}
           onClose={() => setEditor(null)}
         />
@@ -1275,11 +1337,7 @@ function Ledger({
                 </span>
               </td>
               <td className={`amount ${e.type === "income" ? "positive" : ""}`}>
-                {e.type === "income"
-                  ? "+"
-                  : e.type === "transfer"
-                    ? "↔ "
-                    : "−"}
+                {e.type === "income" ? "+" : e.type === "transfer" ? "↔ " : "−"}
                 {money(e.amountCents, data.currency)}
               </td>
               <td>
@@ -1469,6 +1527,12 @@ function Settings({
           className="flow-text-button"
           onClick={() => {
             try {
+              if (
+                !confirm(
+                  "This backup includes original names and notes. Download it?",
+                )
+              )
+                return;
               const raw = localStorage.getItem(BUDGET_KEY);
               if (!raw) throw new Error("No saved file exists on this device.");
               downloadFile(

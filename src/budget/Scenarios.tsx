@@ -21,11 +21,14 @@ const frequencies = {
 };
 export function Scenarios({
   data,
+  display,
   onSave,
 }: {
   data: BudgetData;
+  display: BudgetData;
   onSave: (data: BudgetData) => void | Promise<void>;
 }) {
+  const hidden = display !== data;
   const [draft, setDraft] = useState<BudgetScenario>(
     () => data.scenarios?.[0] ?? newScenario(data),
   );
@@ -42,7 +45,7 @@ export function Scenarios({
   );
   const result = useMemo(() => projectScenario(data, draft), [data, draft]);
   const fmt = (n: number) => money(n, data.currency);
-  const cashAccounts = data.accounts.filter(
+  const cashAccounts = display.accounts.filter(
     (a) => a.includeInForecast !== false && a.type !== "Investment",
   );
   const confirmed =
@@ -88,6 +91,7 @@ export function Scenarios({
             New scenario
           </button>
         </div>
+        {hidden && <p>Choose Show names to rename scenarios and events.</p>}
         <div className="flow-scenario-fields">
           <label>
             Saved scenario
@@ -108,7 +112,7 @@ export function Scenarios({
               <option value="" disabled>
                 Unsaved scenario
               </option>
-              {data.scenarios?.map((s) => (
+              {display.scenarios?.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
@@ -119,7 +123,13 @@ export function Scenarios({
             Scenario name
             <input
               maxLength={100}
-              value={draft.name}
+              readOnly={hidden}
+              value={
+                hidden
+                  ? (display.scenarios?.find((s) => s.id === draft.id)?.name ??
+                    "New scenario")
+                  : draft.name
+              }
               onChange={(e) => set({ ...draft, name: e.target.value })}
             />
           </label>
@@ -227,7 +237,7 @@ export function Scenarios({
           unrecorded occurrences; already recorded transactions stay fixed.
         </p>
         <div className="flow-scenario-rules">
-          {data.recurring.map((rule) => {
+          {display.recurring.map((rule) => {
             const override = draft.overrides.find(
               (o) => o.recurringId === rule.id,
             );
@@ -344,13 +354,14 @@ export function Scenarios({
             Add hypothetical event
           </button>
         </div>
-        {draft.events.map((event) => (
+        {draft.events.map((event, index) => (
           <div className="flow-scenario-event" key={event.id}>
             <div className="flow-scenario-fields">
               <label>
                 Event name
                 <input
-                  value={event.name}
+                  readOnly={hidden}
+                  value={hidden ? "Event " + (index + 1) : event.name}
                   maxLength={150}
                   onChange={(e) =>
                     eventChange(event.id, { name: e.target.value })
@@ -454,7 +465,7 @@ export function Scenarios({
                 })
               }
             >
-              Remove {event.name || "event"}
+              Remove {hidden ? "event " + (index + 1) : event.name || "event"}
             </button>
           </div>
         ))}

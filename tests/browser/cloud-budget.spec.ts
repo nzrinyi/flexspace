@@ -2,6 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { emptyBudget, TODAY } from "../../src/budget/model";
 async function nav(page: Page, name: string) {
   await page.locator(".flow-app").waitFor();
+  const reveal = page.getByText("Show names", { exact: true });
+  if (await reveal.isVisible()) await reveal.click();
   const toggle = page.getByRole("button", {
     name: "Toggle budgeting menu",
     exact: true,
@@ -24,6 +26,7 @@ async function create(page: Page, name: string) {
   await expect(
     page.getByRole("heading", { name: "Your monthly budget.", exact: true }),
   ).toBeVisible();
+  await page.getByText("Show names", { exact: true }).click();
 }
 async function account(page: Page, name: string, amount = "1000") {
   await page
@@ -117,6 +120,7 @@ test("another device opens the same budget normally, syncs updates, and preserve
   await expect(
     wife.getByRole("heading", { name: "Your monthly budget.", exact: true }),
   ).toBeVisible();
+  await wife.getByText("Show names", { exact: true }).click();
   expect(wife.url()).not.toContain("budget-invite");
   await wife
     .getByRole("button", { name: "＋ Add transaction", exact: true })

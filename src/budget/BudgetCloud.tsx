@@ -1,3 +1,4 @@
+import { FlexBack } from "../FlexBack";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BudgetStoreContext,
@@ -251,6 +252,7 @@ export function BudgetCloud({
   if (booting)
     return (
       <div className="flow-cloud-page">
+        <FlexBack onClick={onSwitchApp} />
         <h1>Opening your cloud budgets…</h1>
         <p>Connecting to Firestore.</p>
       </div>
@@ -279,9 +281,7 @@ export function BudgetCloud({
           <h1>Budget manager</h1>
           <p>Your household budgets, available on all your devices.</p>
         </div>
-        <button className="flow-button" onClick={onSwitchApp}>
-          Switch app
-        </button>
+        <FlexBack onClick={onSwitchApp} />
       </header>
       {error && (
         <p className="flow-error" role="alert">

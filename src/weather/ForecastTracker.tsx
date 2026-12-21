@@ -1,3 +1,4 @@
+import { FlexBack } from "../FlexBack";
 import { useDailyPush } from "./DailyPush";
 import { comparisonDay } from "./watch";
 import { useEffect, useRef, useState } from "react";
@@ -12,7 +13,6 @@ import {
   query,
 } from "firebase/firestore";
 import {
-  ArrowLeft,
   RefreshCw,
   CloudSun,
   TriangleAlert,
@@ -172,10 +172,7 @@ export default function ForecastTracker({ back }: { back: () => void }) {
     <main className="wt">
       <div className="wt-shell">
         <div className="wt-top">
-          <button onClick={back}>
-            <ArrowLeft size={16} />
-            Flex Space
-          </button>
+          <FlexBack onClick={back} />
           <small>{relative(sync?.lastSyncedAt, now)}</small>
           <button
             title="EWO settings"
