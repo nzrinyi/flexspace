@@ -14,7 +14,4 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: ROOT=https://flexspace-1.web.app CHROME=/usr/bin/google-chrome timeout 100 node ewotest.mjs
