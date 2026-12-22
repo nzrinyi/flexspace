@@ -1,3 +1,5 @@
+import { driveCode } from "../domain/powertrains";
+import { DrivePill, PowertrainPills } from "./PowertrainPills";
 import { fitSummary } from "../domain/recommendations";
 import { useEffect, useRef, useState } from "react";
 import type {
@@ -124,6 +126,11 @@ export function VehicleDetails({
           {vehicle.year} · {vehicle.bodyStyle}
         </p>
         <h1 id="vehicle-title">{vehicle.name}</h1>
+        <PowertrainPills vehicle={vehicle} />
+        <small>
+          Options depend on trim. The starting price may be for a different
+          powertrain.
+        </small>
         {vehicle.year === 2027 && (
           <p className="muted">
             Planning model. Prices, equipment and ratings use 2026 estimates.
@@ -327,8 +334,14 @@ export function VehicleDetails({
           <h2>Catalogue & sources</h2>
           <p>
             Model year {vehicle.year} · {vehicle.seats} seats ·{" "}
-            {vehicle.cargoLitres} L cargo · {vehicle.drivetrain} ·{" "}
-            {vehicle.powertrain}
+            {vehicle.cargoLitres} L cargo · {vehicle.drivetrain} · Reference
+            powertrain{" "}
+            <DrivePill
+              code={driveCode(
+                vehicle.powertrain,
+                vehicle.fuelEfficiency.includes("mild hybrid") ? "MHEV" : "",
+              )}
+            />
           </p>
           <p>
             <strong>Last verified:</strong>{" "}
@@ -351,7 +364,8 @@ export function VehicleDetails({
                     {t.name} · {money(t.price)} MSRP estimate
                   </strong>
                   <p>
-                    {t.drivetrain} · {t.powertrain}
+                    {t.drivetrain} ·{" "}
+                    <DrivePill code={driveCode(t.powertrain, t.name)} />
                   </p>
                   <ul>
                     {t.keyFeatures.map((f) => (

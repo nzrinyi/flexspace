@@ -1,3 +1,4 @@
+import { PowertrainPills } from "./PowertrainPills";
 import { fitSummary } from "../domain/recommendations";
 import type {
   DealQuoteDocument,
@@ -151,6 +152,7 @@ export function HomeDashboard({
           <article key={v.id} className="contender-card">
             <button onClick={() => onOpen(v.id)}>
               <strong>{v.name}</strong>
+              <PowertrainPills vehicle={v} />
               <span className="contender-meta">
                 <span className="contender-cost">
                   {money(vehicleFinance(v).ownership)}
@@ -211,6 +213,7 @@ export function HomeDashboard({
                 }}
               >
                 <strong>{v.name}</strong>
+                <PowertrainPills vehicle={v} />
                 <span>
                   Emily: {notes[v.id]?.reactions.Emily ?? "Unrated"}
                   {favorites.Emily.includes(v.id) ? " ★" : ""} · Nick:{" "}

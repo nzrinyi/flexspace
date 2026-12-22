@@ -1,3 +1,4 @@
+import { driveCode } from "../domain/powertrains";
 import { useRef, useState, type ReactNode } from "react";
 import type { DealQuoteDocument, ScoredVehicle } from "../types";
 import {
@@ -126,7 +127,8 @@ export function PaymentCalculator({
           <option value="msrp">MSRP estimate</option>
           {vehicle.trimOptions?.map((t) => (
             <option key={t.name} value={`trim:${t.name}`}>
-              {t.name} · {money(t.price)} (catalogue estimate)
+              {driveCode(t.powertrain, t.name)} · {t.name} · {money(t.price)}{" "}
+              (catalogue estimate)
             </option>
           ))}
           {offers.map((q) => (

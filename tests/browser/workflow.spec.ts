@@ -379,3 +379,32 @@ test("comparison columns align and hidden cars stay separate by year", async ({
   await page.getByRole("button", { name: "Restore 2027 Honda CR-V" }).click();
   await expect(hide).toBeVisible();
 });
+
+test("powertrain pills find plug-in variants and distinguish mild hybrids", async ({
+  page,
+}) => {
+  await navigate(page, "Browse vehicles");
+  const plug = page.getByRole("button", {
+    name: "PHEV · Plug-in hybrid",
+    exact: true,
+  });
+  await plug.click();
+  const cards = page.locator(".vehicle-card-main");
+  await expect(cards.first()).toBeVisible();
+  await expect(
+    cards.filter({ hasNot: page.locator(".drive-PHEV") }),
+  ).toHaveCount(0);
+  const mazda = cards.filter({
+    has: page.getByText("Mazda CX-70", { exact: true }),
+  });
+  await expect(mazda.locator(".drive-MHEV")).toBeVisible();
+  await expect(mazda.locator(".drive-HEV")).toHaveCount(0);
+  await expect(cards.filter({ hasText: "Honda CR-V" })).toHaveCount(0);
+  await mazda.click();
+  await expect(
+    page.getByRole("dialog").locator(".trim-options .drive-PHEV"),
+  ).toHaveCount(1);
+  await page.getByLabel("Close vehicle details").click();
+  await plug.click();
+  await expect(cards.filter({ hasText: "Honda CR-V" }).first()).toBeVisible();
+});

@@ -1,3 +1,5 @@
+import { driveOptions } from "../domain/powertrains";
+import { PowertrainPills } from "./PowertrainPills";
 import { fitSummary } from "../domain/recommendations";
 import { useState } from "react";
 import type {
@@ -130,7 +132,7 @@ export function ComparisonTable({
     {
       group: "Catalogue · verify chosen-trim specifications",
       label: "Powertrain",
-      value: (v) => v.powertrain,
+      value: (v) => driveOptions(v).join(" / "),
     },
     ...(["Emily", "Nick"] as const).map((p) => ({
       group: "Your observations",
@@ -246,6 +248,7 @@ export function ComparisonTable({
                           {v.year === 2026 ? "2026 " : ""}
                           {v.name}
                         </strong>
+                        <PowertrainPills vehicle={v} />
                         {v.year === 2027 && (
                           <small>2026 planning baseline</small>
                         )}

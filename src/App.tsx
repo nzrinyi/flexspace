@@ -1,3 +1,13 @@
+import {
+  PowertrainPills,
+  PowertrainPicker,
+} from "./components/PowertrainPills";
+import {
+  driveOptions,
+  driveCode,
+  codes,
+  type DriveCode,
+} from "./domain/powertrains";
 import { NotebookPen } from "lucide-react";
 import { FlexBack } from "./FlexBack";
 import { recommendationLabel, fitSummary } from "./domain/recommendations";
@@ -132,13 +142,13 @@ const drivetrainOptions: Array<"All" | Drivetrain> = [
   "FWD",
   "4WD",
 ];
-const powertrainOptions: Array<"All" | Powertrain> = [
-  "All",
-  "Gas",
-  "Hybrid",
-  "Plug-in Hybrid",
-  "Electric",
-];
+function selectedDrive(value: Filters["powertrain"]): DriveCode | "All" {
+  if (value === "All") return value;
+  // Older saved filters store the full powertrain name.
+  return codes.includes(value as DriveCode)
+    ? (value as DriveCode)
+    : driveCode(value as Powertrain);
+}
 const profileNames: ProfileName[] = ["Emily", "Nick"];
 const stageOptions: VehicleStage[] = [
   "Browsing",
@@ -179,7 +189,7 @@ interface Filters {
   query: string;
   bodyStyle: "All" | BodyStyle;
   drivetrain: "All" | Drivetrain;
-  powertrain: "All" | Powertrain;
+  powertrain: "All" | Powertrain | DriveCode;
   maxPrice: number;
   minSeats: number;
   mustHaveAwd: boolean;
@@ -1018,10 +1028,9 @@ function AuthenticatedSession({
           !entry.archived &&
           entry.carSeatFits,
       );
-      const isHybrid =
-        vehicle.powertrain === "Hybrid" ||
-        vehicle.powertrain === "Plug-in Hybrid" ||
-        vehicle.powertrain === "Electric";
+      const options = driveOptions(vehicle);
+      const power = selectedDrive(filters.powertrain);
+      const isHybrid = options.some((code) => code !== "ICE");
       return (
         (filters.year === "All" || String(vehicle.year) === filters.year) &&
         (!search ||
@@ -1032,8 +1041,7 @@ function AuthenticatedSession({
           vehicle.bodyStyle === filters.bodyStyle) &&
         (filters.drivetrain === "All" ||
           vehicle.drivetrain === filters.drivetrain) &&
-        (filters.powertrain === "All" ||
-          vehicle.powertrain === filters.powertrain) &&
+        (power === "All" || options.includes(power)) &&
         actualVehiclePrice(vehicle, dealQuotes) <= filters.maxPrice &&
         vehicle.seats >= filters.minSeats &&
         (!filters.mustHaveAwd ||
@@ -1790,7 +1798,7 @@ function SavedFilterPresets({
     },
     {
       label: "Hybrid only",
-      patch: { powertrain: "Hybrid", mustHaveHybrid: true },
+      patch: { powertrain: "HEV" },
     },
     {
       label: "3-row options",
@@ -2108,6 +2116,10 @@ function VehicleBrowser({
         options={["All", "2027", "2026"]}
         onChange={(year) => onFiltersChange({ ...filters, year })}
       />
+      <PowertrainPicker
+        selected={selectedDrive(filters.powertrain)}
+        choose={(powertrain) => onFiltersChange({ ...filters, powertrain })}
+      />
       {filters.year !== "2026" && (
         <small className="muted">
           2027 planning models use 2026 estimates for prices, scores and
@@ -2147,17 +2159,6 @@ function VehicleBrowser({
               })
             }
             options={drivetrainOptions}
-          />
-          <SelectControl
-            label="Powertrain"
-            value={filters.powertrain}
-            onChange={(value) =>
-              onFiltersChange({
-                ...filters,
-                powertrain: value as "All" | Powertrain,
-              })
-            }
-            options={powertrainOptions}
           />
           <SelectControl
             label="Stage"
@@ -2430,9 +2431,10 @@ function VehicleCard({
         <VehicleImage vehicle={vehicle} />
         <strong>{vehicle.name}</strong>
         {vehicle.year === 2026 && <small>2026</small>}
+        <PowertrainPills vehicle={vehicle} />
         <span>
           {actualPriceLabel} ${actualPrice.toLocaleString("en-CA")} •{" "}
-          {vehicle.drivetrain} • {vehicle.powertrain}
+          {vehicle.drivetrain}
         </span>
         <span>
           {note.stage} • {activeProfile}: {note.reactions[activeProfile]}
