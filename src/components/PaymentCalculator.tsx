@@ -124,7 +124,10 @@ export function PaymentCalculator({
           }}
         >
           <option value="auto">Lowest active quote, otherwise MSRP</option>
-          <option value="msrp">MSRP estimate</option>
+          <option value="msrp">
+            {" "}
+            {vehicle.electric ? "BEV planning estimate" : "MSRP estimate"}
+          </option>
           {vehicle.trimOptions?.map((t) => (
             <option key={t.name} value={`trim:${t.name}`}>
               {driveCode(t.powertrain, t.name)} · {t.name} · {money(t.price)}{" "}
@@ -293,7 +296,7 @@ export function PaymentCalculator({
                 value={
                   selection.consumption ??
                   (vehicle.powertrain === "Electric"
-                    ? 20
+                    ? (vehicle.electric?.kWhPer100Km ?? 20)
                     : Number(
                         vehicle.fuelEfficiency.match(
                           /(\d+(?:\.\d+)?)\s*L\//,

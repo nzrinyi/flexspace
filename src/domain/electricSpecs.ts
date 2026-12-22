@@ -25,6 +25,7 @@ const phev2026: Record<string, ElectricSpecs> = {
 };
 
 export function electricSpecs(vehicle: VehicleReference) {
+  if (vehicle.powertrain === "Electric") return vehicle.electric;
   if (vehicle.year !== 2026 || !driveOptions(vehicle).includes("PHEV")) return;
   return phev2026[vehicle.id];
 }

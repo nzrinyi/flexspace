@@ -130,11 +130,19 @@ export function VehicleDetails({
           Options depend on trim. The starting price may be for a different
           powertrain.
         </small>
-        {vehicle.year === 2027 && (
+        {vehicle.electric ? (
           <p className="muted">
-            Planning model. Prices, equipment and ratings use 2026 estimates.
-            Confirm availability and specs with a Canadian dealer.
+            Canadian budget and specifications are estimates for the{" "}
+            {vehicle.electric.variant}. Confirm availability, range and pricing
+            locally. Cargo measurement methods vary by manufacturer.
           </p>
+        ) : (
+          vehicle.year === 2027 && (
+            <p className="muted">
+              Planning model. Prices, equipment and ratings use 2026 estimates.
+              Confirm availability and specs with a Canadian dealer.
+            </p>
+          )
         )}
         <div className="action-row">
           <button aria-pressed={isFavorite} onClick={onToggleFavorite}>

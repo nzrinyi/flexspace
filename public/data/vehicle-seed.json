@@ -1762,6 +1762,252 @@
       "firestorePath": "/vehicles/audiq5-2027",
       "trimsPath": "/vehicles/audiq5-2027/trims",
       "marketDataPath": "/marketData/CA/incentives/audiq5-2027"
+    },
+    {
+      "id": "ev3-2027",
+      "make": "Kia",
+      "model": "EV3",
+      "year": 2027,
+      "msrp": 48000,
+      "drivetrain": "FWD",
+      "cargoLitres": 460,
+      "electric": {
+        "variant": "Long Range FWD",
+        "rangeKm": 515,
+        "batteryKWh": 81.4,
+        "lengthMm": 4300,
+        "kWhPer100Km": 17.5
+      },
+      "manufacturerUrl": "https://www.kia.ca/en/vehicles/ev3/2027",
+      "highlights": [
+        "Long-range battery in a short body",
+        "Boxy rear opening"
+      ],
+      "tradeoffs": [
+        "Standard-range versions have a smaller battery"
+      ],
+      "name": "2027 Kia EV3",
+      "bodyStyle": "Compact SUV",
+      "seats": 5,
+      "powertrain": "Electric",
+      "fuelEfficiency": "17.5 kWh/100 km",
+      "photoCredit": "Illustrative crossover silhouette, not a model photograph.",
+      "imageUrl": "/vehicles/ev3-2027.svg",
+      "spaceScore": 76,
+      "winterScore": 72,
+      "valueScore": 82,
+      "reliabilityScore": 75,
+      "safetyScore": 75,
+      "comfortScore": 75,
+      "efficiencyScore": 95,
+      "firestorePath": "/vehicles/ev3-2027",
+      "trimsPath": "/vehicles/ev3-2027/trims",
+      "marketDataPath": "/marketData/CA/incentives/ev3-2027"
+    },
+    {
+      "id": "kona-electric-2026",
+      "make": "Hyundai",
+      "model": "Kona Electric",
+      "year": 2026,
+      "msrp": 46000,
+      "drivetrain": "FWD",
+      "cargoLitres": 723,
+      "electric": {
+        "variant": "Long Range FWD",
+        "rangeKm": 420,
+        "batteryKWh": 64.8,
+        "lengthMm": 4355,
+        "kWhPer100Km": 17
+      },
+      "manufacturerUrl": "https://www.hyundaicanada.com/en/showroom/2026/kona-electric",
+      "highlights": [
+        "Short footprint",
+        "Flexible cargo floor"
+      ],
+      "tradeoffs": [
+        "Front-wheel drive only"
+      ],
+      "name": "2026 Hyundai Kona Electric",
+      "bodyStyle": "Compact SUV",
+      "seats": 5,
+      "powertrain": "Electric",
+      "fuelEfficiency": "17 kWh/100 km",
+      "photoCredit": "Illustrative crossover silhouette, not a model photograph.",
+      "imageUrl": "/vehicles/kona-electric-2026.svg",
+      "spaceScore": 85,
+      "winterScore": 72,
+      "valueScore": 84,
+      "reliabilityScore": 75,
+      "safetyScore": 75,
+      "comfortScore": 75,
+      "efficiencyScore": 96,
+      "firestorePath": "/vehicles/kona-electric-2026",
+      "trimsPath": "/vehicles/kona-electric-2026/trims",
+      "marketDataPath": "/marketData/CA/incentives/kona-electric-2026"
+    },
+    {
+      "id": "niro-ev-2026",
+      "make": "Kia",
+      "model": "Niro EV",
+      "year": 2026,
+      "msrp": 46000,
+      "drivetrain": "FWD",
+      "cargoLitres": 646,
+      "electric": {
+        "variant": "Niro EV FWD",
+        "rangeKm": 407,
+        "batteryKWh": 64.8,
+        "lengthMm": 4420,
+        "kWhPer100Km": 17.8
+      },
+      "manufacturerUrl": "https://www.kia.ca/en/vehicles/niro-ev/2026",
+      "highlights": [
+        "Five-seat electric crossover",
+        "Low load floor"
+      ],
+      "tradeoffs": [
+        "Slower DC charging on longer trips"
+      ],
+      "name": "2026 Kia Niro EV",
+      "bodyStyle": "Compact SUV",
+      "seats": 5,
+      "powertrain": "Electric",
+      "fuelEfficiency": "17.8 kWh/100 km",
+      "photoCredit": "Illustrative crossover silhouette, not a model photograph.",
+      "imageUrl": "/vehicles/niro-ev-2026.svg",
+      "spaceScore": 82,
+      "winterScore": 72,
+      "valueScore": 84,
+      "reliabilityScore": 75,
+      "safetyScore": 75,
+      "comfortScore": 75,
+      "efficiencyScore": 94,
+      "firestorePath": "/vehicles/niro-ev-2026",
+      "trimsPath": "/vehicles/niro-ev-2026/trims",
+      "marketDataPath": "/marketData/CA/incentives/niro-ev-2026"
+    },
+    {
+      "id": "ex30-2026",
+      "make": "Volvo",
+      "model": "EX30",
+      "year": 2026,
+      "msrp": 58000,
+      "drivetrain": "AWD",
+      "cargoLitres": 318,
+      "electric": {
+        "variant": "Twin Motor Performance AWD",
+        "rangeKm": 405,
+        "batteryKWh": 69,
+        "lengthMm": 4233,
+        "kWhPer100Km": 19.5
+      },
+      "manufacturerUrl": "https://www.volvocars.com/en-ca/cars/ex30-electric/",
+      "highlights": [
+        "Compact footprint",
+        "Dual-motor AWD"
+      ],
+      "tradeoffs": [
+        "Check rear-facing child seat clearance and stroller fit"
+      ],
+      "name": "2026 Volvo EX30",
+      "bodyStyle": "Compact SUV",
+      "seats": 5,
+      "powertrain": "Electric",
+      "fuelEfficiency": "19.5 kWh/100 km",
+      "photoCredit": "Illustrative crossover silhouette, not a model photograph.",
+      "imageUrl": "/vehicles/ex30-2026.svg",
+      "spaceScore": 72,
+      "winterScore": 88,
+      "valueScore": 72,
+      "reliabilityScore": 75,
+      "safetyScore": 75,
+      "comfortScore": 75,
+      "efficiencyScore": 91,
+      "firestorePath": "/vehicles/ex30-2026",
+      "trimsPath": "/vehicles/ex30-2026/trims",
+      "marketDataPath": "/marketData/CA/incentives/ex30-2026"
+    },
+    {
+      "id": "countryman-se-2026",
+      "make": "MINI",
+      "model": "Countryman SE ALL4",
+      "year": 2026,
+      "msrp": 53000,
+      "drivetrain": "AWD",
+      "cargoLitres": 460,
+      "electric": {
+        "variant": "SE ALL4",
+        "rangeKm": 341,
+        "batteryKWh": 66.5,
+        "lengthMm": 4445,
+        "kWhPer100Km": 21
+      },
+      "manufacturerUrl": "https://www.mini.ca/",
+      "highlights": [
+        "Dual-motor AWD",
+        "Upright seating"
+      ],
+      "tradeoffs": [
+        "Shorter driving range than the long-range EV3"
+      ],
+      "name": "2026 MINI Countryman SE ALL4",
+      "bodyStyle": "Compact SUV",
+      "seats": 5,
+      "powertrain": "Electric",
+      "fuelEfficiency": "21 kWh/100 km",
+      "photoCredit": "Illustrative crossover silhouette, not a model photograph.",
+      "imageUrl": "/vehicles/countryman-se-2026.svg",
+      "spaceScore": 76,
+      "winterScore": 88,
+      "valueScore": 77,
+      "reliabilityScore": 75,
+      "safetyScore": 75,
+      "comfortScore": 75,
+      "efficiencyScore": 88,
+      "firestorePath": "/vehicles/countryman-se-2026",
+      "trimsPath": "/vehicles/countryman-se-2026/trims",
+      "marketDataPath": "/marketData/CA/incentives/countryman-se-2026"
+    },
+    {
+      "id": "bolt-2027",
+      "make": "Chevrolet",
+      "model": "Bolt",
+      "year": 2027,
+      "msrp": 40000,
+      "drivetrain": "FWD",
+      "cargoLitres": 456,
+      "electric": {
+        "variant": "LT FWD",
+        "rangeKm": 422,
+        "batteryKWh": 65,
+        "lengthMm": 4300,
+        "kWhPer100Km": 17.4
+      },
+      "manufacturerUrl": "https://www.chevrolet.ca/en/electric/bolt",
+      "highlights": [
+        "Compact city footprint",
+        "Lithium iron phosphate battery"
+      ],
+      "tradeoffs": [
+        "Check cargo depth for a full-size stroller"
+      ],
+      "name": "2027 Chevrolet Bolt",
+      "bodyStyle": "Compact SUV",
+      "seats": 5,
+      "powertrain": "Electric",
+      "fuelEfficiency": "17.4 kWh/100 km",
+      "photoCredit": "Illustrative crossover silhouette, not a model photograph.",
+      "imageUrl": "/vehicles/bolt-2027.svg",
+      "spaceScore": 76,
+      "winterScore": 72,
+      "valueScore": 90,
+      "reliabilityScore": 75,
+      "safetyScore": 75,
+      "comfortScore": 75,
+      "efficiencyScore": 95,
+      "firestorePath": "/vehicles/bolt-2027",
+      "trimsPath": "/vehicles/bolt-2027/trims",
+      "marketDataPath": "/marketData/CA/incentives/bolt-2027"
     }
   ]
 }

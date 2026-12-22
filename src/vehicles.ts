@@ -1,3 +1,4 @@
+import { compactEVs } from './compactEVs';
 import type { VehicleReference } from './types';
 
 const commonsPhoto = (fileName: string) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(fileName)}?width=1200`;
@@ -265,7 +266,7 @@ const models2027 = models2026
     return model;
   });
 
-export const VEHICLES: VehicleReference[] = [...models2026, ...models2027].map(vehicle => ({
+export const VEHICLES: VehicleReference[] = [...models2026, ...models2027, ...compactEVs].map(vehicle => ({
   ...vehicle,
   name: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
 }));

@@ -143,6 +143,7 @@ export function resolveFinance(
   const electric = (trim?.powertrain ?? vehicle.powertrain) === "Electric";
   const consumption =
     selection.consumption ??
+    vehicle.electric?.kWhPer100Km ??
     (Number(vehicle.fuelEfficiency.match(/(\d+(?:\.\d+)?)\s*L\//)?.[1]) ||
       (electric ? 20 : vehicle.powertrain.includes("Hybrid") ? 6.5 : 9));
   const input = quote ?? {
@@ -164,9 +165,11 @@ export function resolveFinance(
         ? `${trim.name} · catalogue estimate`
         : selection.source === "custom"
           ? "Custom estimate"
-          : vehicle.year === 2027
-            ? "2026 price baseline"
-            : "MSRP estimate",
+          : vehicle.electric
+            ? "BEV planning estimate"
+            : vehicle.year === 2027
+              ? "2026 price baseline"
+              : "MSRP estimate",
   };
 }
 export function vehicleFinance(

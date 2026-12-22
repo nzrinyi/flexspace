@@ -107,13 +107,24 @@ export function ComparisonTable({
     },
     {
       group: "Catalogue · verify chosen-trim specifications",
-      label: "PHEV electric-only range (est.)",
+      label: "Electric-only range (est.)",
       value: (v) => electricValue(v, "rangeKm"),
     },
     {
       group: "Catalogue · verify chosen-trim specifications",
-      label: "PHEV battery capacity (est.)",
+      label: "Battery capacity (est.)",
       value: (v) => electricValue(v, "batteryKWh"),
+    },
+    {
+      group: "Catalogue · verify chosen-trim specifications",
+      label: "Overall length",
+      value: (v) =>
+        v.electric ? v.electric.lengthMm.toLocaleString("en-CA") + " mm" : "—",
+    },
+    {
+      group: "Catalogue · verify chosen-trim specifications",
+      label: "Electricity use (est.)",
+      value: (v) => (v.electric ? v.fuelEfficiency : "—"),
     },
     {
       group: "Catalogue · verify chosen-trim specifications",
@@ -252,8 +263,12 @@ export function ComparisonTable({
                       >
                         <strong>{v.name}</strong>
                         <PowertrainPills vehicle={v} />
-                        {v.year === 2027 && (
-                          <small>2026 planning baseline</small>
+                        {v.electric ? (
+                          <small>BEV planning estimate</small>
+                        ) : (
+                          v.year === 2027 && (
+                            <small>2026 planning baseline</small>
+                          )
                         )}
                         <div className="action-row">
                           <button

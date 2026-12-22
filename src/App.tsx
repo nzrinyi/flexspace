@@ -2118,9 +2118,15 @@ function VehicleBrowser({
       />
       {filters.year !== "2026" && (
         <small className="muted">
-          2027 planning models use 2026 estimates for prices, scores and
+          2027 gas and hybrid models use 2026 estimates for prices, scores and
           specifications. Confirm Canadian availability and use a dealer quote
           for exact pricing.
+        </small>
+      )}
+      {["BEV", "All"].includes(selectedDrive(filters.powertrain)) && (
+        <small className="muted">
+          BEV prices are Canadian planning estimates. Confirm model availability
+          and trim with a dealer.
         </small>
       )}
       <SavedFilterPresets

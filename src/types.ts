@@ -107,6 +107,13 @@ export interface VehicleTrimOption {
 }
 
 export interface VehicleReference {
+  electric?: {
+    variant: string;
+    rangeKm: number;
+    batteryKWh: number;
+    lengthMm: number;
+    kWhPer100Km: number;
+  };
   id: string;
   make: string;
   model: string;

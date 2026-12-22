@@ -413,3 +413,26 @@ test("powertrain pills find plug-in variants and distinguish mild hybrids", asyn
   await plug.click();
   await expect(cards.filter({ hasText: "Honda CR-V" }).first()).toBeVisible();
 });
+
+test("BEV filter finds compact electric crossovers with electric specs", async ({
+  page,
+}) => {
+  await navigate(page, "Browse vehicles");
+  await page
+    .getByRole("button", { name: "BEV · Battery electric", exact: true })
+    .click();
+  const cards = page.locator(".vehicle-card-main");
+  await expect(cards).toHaveCount(6);
+  await expect(
+    cards.filter({ hasNot: page.locator(".drive-BEV") }),
+  ).toHaveCount(0);
+  const kia = cards.filter({ hasText: "2027 Kia EV3" });
+  await expect(kia).toContainText("515 km");
+  await expect(kia).toContainText("81.4 kWh");
+  await kia.click();
+  await expect(page.getByRole("dialog")).toContainText("Long Range FWD");
+  await page.getByText("Calculate / save a purchase scenario").click();
+  await expect(
+    page.getByRole("combobox", { name: "Vehicle", exact: true }),
+  ).toHaveValue("ev3-2027");
+});

@@ -90,10 +90,17 @@ export function ElectricSummary({
   return (
     <span className="ev-summary">
       <span>
-        <BatteryCharging size={18} aria-hidden /> PHEV ·{" "}
+        <BatteryCharging size={18} aria-hidden />{" "}
+        {vehicle.electric ? "BEV" : "PHEV"} ·{" "}
         {electricValue(vehicle, "rangeKm")} electric
       </span>
       <small>{electricValue(vehicle, "batteryKWh")} battery · Estimate</small>
+      {vehicle.electric && (
+        <small>
+          {(vehicle.electric.lengthMm / 1000).toFixed(2)} m long ·{" "}
+          {vehicle.fuelEfficiency}
+        </small>
+      )}
       {detail && (
         <small>
           {spec.variant} on a full charge. Cold weather, cabin heat and highway
