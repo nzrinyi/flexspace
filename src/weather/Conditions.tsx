@@ -29,6 +29,10 @@ type Forecast = {
   current: Hour;
   hourly: { [K in keyof Hour]: Hour[K][] };
   daily: {
+    temperature_2m_max: number[];
+    temperature_2m_min: number[];
+    precipitation_probability_max: number[];
+    precipitation_sum: number[];
     rain_sum: number[];
     showers_sum: number[];
     snowfall_sum: number[];
@@ -37,7 +41,13 @@ type Forecast = {
     uv_index_max: number[];
   };
 };
-type Conditions = { forecast?: Forecast; aqi?: number; failed?: boolean };
+type Conditions = {
+  showUV?: boolean;
+  showAQI?: boolean;
+  forecast?: Forecast;
+  aqi?: number;
+  failed?: boolean;
+};
 export const LocalWeather = createContext<Conditions>({});
 export function useConditions(today: string) {
   const [data, set] = useState<Conditions>({});
@@ -58,11 +68,11 @@ export function useConditions(today: string) {
     function load() {
       const common = "temperature_2m,apparent_temperature,weather_code,is_day";
       get(
-        "https://api.open-meteo.com/v1/forecast?forecast_days=7&current=" +
+        "https://api.open-meteo.com/v1/forecast?forecast_days=16&current=" +
           common +
           ",uv_index&hourly=" +
           common +
-          ",precipitation_probability,uv_index,rain,showers,snowfall&daily=weather_code,uv_index_max,rain_sum,showers_sum,snowfall_sum",
+          ",precipitation_probability,uv_index,rain,showers,snowfall&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,weather_code,uv_index_max,rain_sum,showers_sum,snowfall_sum",
       )
         .then((forecast) => set((old) => ({ ...old, forecast, failed: false })))
         .catch(() => {
@@ -158,7 +168,7 @@ export function Current({
   high: number | null;
   low: number | null;
 }) {
-  const { forecast, aqi } = useContext(LocalWeather),
+  const { forecast, aqi, showUV, showAQI } = useContext(LocalWeather),
     c = forecast?.current;
   return (
     <div className="wt-now">
@@ -174,31 +184,37 @@ export function Current({
         <br />
         High <b>{fmt(high)}</b> · Low <b>{fmt(low)}</b>
       </div>
-      <div className="wt-air">
-        <span>
-          UV <b>{uv(c?.uv_index, fmt)}</b>
-        </span>
-        <span>
-          Air quality (US AQI){" "}
-          <b>
-            {aqi == null
-              ? "—"
-              : Math.round(aqi) +
-                " · " +
-                (aqi <= 50
-                  ? "Good"
-                  : aqi <= 100
-                    ? "Moderate"
-                    : aqi <= 150
-                      ? "Unhealthy for sensitive groups"
-                      : aqi <= 200
-                        ? "Unhealthy"
-                        : aqi <= 300
-                          ? "Very unhealthy"
-                          : "Hazardous")}
-          </b>
-        </span>
-      </div>
+      {(showUV || showAQI) && (
+        <div className="wt-air">
+          {showUV && (
+            <span>
+              UV <b>{uv(c?.uv_index, fmt)}</b>
+            </span>
+          )}
+          {showAQI && (
+            <span>
+              Air quality (US AQI){" "}
+              <b>
+                {aqi == null
+                  ? "—"
+                  : Math.round(aqi) +
+                    " · " +
+                    (aqi <= 50
+                      ? "Good"
+                      : aqi <= 100
+                        ? "Moderate"
+                        : aqi <= 150
+                          ? "Unhealthy for sensitive groups"
+                          : aqi <= 200
+                            ? "Unhealthy"
+                            : aqi <= 300
+                              ? "Very unhealthy"
+                              : "Hazardous")}
+              </b>
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -297,7 +313,7 @@ export function PrecipWeek({
   );
 }
 export function Hourly({ date, fmt }: { date: string; fmt: Format }) {
-  const { forecast, failed } = useContext(LocalWeather);
+  const { forecast, failed, showUV } = useContext(LocalWeather);
   const strip = useRef<HTMLDivElement>(null);
   const now = forecast?.current.time?.slice(0, 13);
   const h = forecast?.hourly;
@@ -326,10 +342,16 @@ export function Hourly({ date, fmt }: { date: string; fmt: Format }) {
     <>
       <h3>Hourly · {label(date)}</h3>
       <small>
-        Open-Meteo · Rain (mm) {snowy && " · Snow (cm)"} · Peak UV{" "}
-        {uv(
-          forecast.daily.uv_index_max[forecast.daily.time.indexOf(date)],
-          fmt,
+        Open-Meteo · Rain (mm) {snowy && " · Snow (cm)"}
+        {showUV && (
+          <>
+            {" "}
+            · Peak UV{" "}
+            {uv(
+              forecast.daily.uv_index_max[forecast.daily.time.indexOf(date)],
+              fmt,
+            )}
+          </>
         )}
       </small>
       <div
@@ -352,7 +374,7 @@ export function Hourly({ date, fmt }: { date: string; fmt: Format }) {
               <strong>{fmt(h.temperature_2m[i])}</strong>
               <small>Feels {fmt(h.apparent_temperature[i])}</small>
               <span>{fmt(h.precipitation_probability[i], "%")}</span>
-              <small>UV {fmt(h.uv_index[i], "")}</small>
+              {showUV && <small>UV {fmt(h.uv_index[i], "")}</small>}
               <Depth amount={rain[index]} max={rainMax} fmt={fmt} />
               {snowy && (
                 <Depth amount={snow[index]} max={snowMax} fmt={fmt} snow />

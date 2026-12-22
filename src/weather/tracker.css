@@ -617,9 +617,12 @@
   flex-wrap: wrap;
 }
 .wt-location h1 {
+  font-size: clamp(25px, 3vw, 42px);
   margin: 0;
 }
 .wt-location .wt-kicker {
+  text-align: right;
+  line-height: 1.3;
   font-size: 11px;
   letter-spacing: 1.2px;
 }
@@ -658,7 +661,7 @@
 }
 .wt-week > button {
   display: grid;
-  grid-template-columns: 15% 12% minmax(0, 1fr) 16px;
+  grid-template-columns: 15% 12% minmax(0, 1fr) 18px 16px;
   gap: clamp(8px, 2vw, 28px);
   width: 100%;
   border: 0;
@@ -761,7 +764,7 @@
   }
   .wt-week > button {
     padding: 13px 6px;
-    grid-template-columns: 52px 32px minmax(0, 1fr) 14px;
+    grid-template-columns: 48px 32px minmax(0, 1fr) 12px 14px;
     font-size: 15px;
   }
   .wt-daydata {
@@ -856,4 +859,39 @@
 }
 .wt-week > button[aria-expanded="true"] {
   background: #e5f4f0;
+}
+.wt-gauge {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: #deedf4;
+  height: 42px;
+  border-radius: 5px;
+  overflow: hidden;
+  color: #3e6375;
+}
+.wt-gauge i {
+  width: 100%;
+  background: linear-gradient(#62bbf2, #2078bf);
+  border-radius: 45% 45% 0 0 / 3px 3px 0 0;
+}
+.wt-long {
+  padding: 18px 10px;
+  background: #f2f7f5;
+}
+.wt-long h3 {
+  margin: 0 0 4px;
+}
+@media (max-width: 700px) {
+  .wt-location {
+    flex-wrap: nowrap;
+    align-items: baseline;
+  }
+  .wt-location .wt-kicker {
+    font-size: clamp(10px, 2.8vw, 12px);
+    letter-spacing: 0.65px;
+  }
+  .wt-week > button {
+    gap: 6px;
+  }
 }

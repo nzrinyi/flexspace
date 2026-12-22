@@ -37,7 +37,7 @@ import {
   type Sync,
 } from "./analysis";
 import "./tracker.css";
-const tabs = ["7-day outlook", "Forecast drift", "Accuracy"];
+const tabs = ["Outlook", "Forecast drift", "Accuracy"];
 const icons = [CalendarDays, ChartSpline, Trophy];
 const syncDoc = doc(db, "weather_sync_status", "latest");
 const snapshots = collection(db, "weather_snapshots");
@@ -77,6 +77,8 @@ export default function ForecastTracker({ back }: { back: () => void }) {
     [error, fail] = useState("");
   const modal = useRef<HTMLDialogElement>(null);
   const today = dateKey(now);
+  const [showUV, setShowUV] = useState(() => localStorage.ewoUV !== "false");
+  const [showAQI, setShowAQI] = useState(() => localStorage.ewoAQI !== "false");
   const conditions = useConditions(today);
   useEffect(() => {
     const clock = setInterval(() => tick(Date.now()), 30000);
@@ -170,7 +172,7 @@ export default function ForecastTracker({ back }: { back: () => void }) {
     latest?.alerts.filter((a) => !a.expires || Date.parse(a.expires) > now) ||
     [];
   return (
-    <LocalWeather.Provider value={conditions}>
+    <LocalWeather.Provider value={{ ...conditions, showUV, showAQI }}>
       <main className="wt">
         <div className="wt-shell">
           <div className="wt-top">
@@ -322,6 +324,10 @@ export default function ForecastTracker({ back }: { back: () => void }) {
                 const precip = data.has("precipSummary");
                 localStorage.ewoPrecipSummary = String(precip);
                 setShowPrecip(precip);
+                localStorage.ewoUV = String(data.has("uv"));
+                localStorage.ewoAQI = String(data.has("aqi"));
+                setShowUV(data.has("uv"));
+                setShowAQI(data.has("aqi"));
                 modal.current?.close();
                 if (manual) void refresh();
               }}
@@ -342,6 +348,14 @@ export default function ForecastTracker({ back }: { back: () => void }) {
                   defaultChecked={showPrecip}
                 />
                 Show weekly precipitation summary
+              </label>
+              <label className="wt-decimals">
+                <input type="checkbox" name="uv" defaultChecked={showUV} />
+                Show UV index
+              </label>
+              <label className="wt-decimals">
+                <input type="checkbox" name="aqi" defaultChecked={showAQI} />
+                Show air quality (AQI)
               </label>
               {push.controls}
               <details id="ewo-advanced" className="wt-settings-section">

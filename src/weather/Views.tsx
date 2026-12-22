@@ -239,7 +239,7 @@ function InlineHours({
 }: {
   date: string;
   close: () => void;
-  details: () => void;
+  details?: () => void;
 }) {
   const fmt = useContext(WeatherFormat);
   const ref = useRef<HTMLDivElement>(null);
@@ -256,7 +256,11 @@ function InlineHours({
         <X size={17} />
       </button>
       <Hourly key={date} date={date} fmt={fmt} />
-      <button onClick={details}>Consensus details &amp; forecast drift</button>
+      {details && (
+        <button onClick={details}>
+          Consensus details &amp; forecast drift
+        </button>
+      )}
     </div>
   );
 }
@@ -287,15 +291,42 @@ function Outlook({
       snow: stats(day, "snowCm").avg,
     };
   });
-  const values = week.flatMap((d) => [d.low, d.high]).filter(finite);
+  const extended =
+    daily?.time.flatMap((date, i) => {
+      if (date < shift(today, 7)) return [];
+      const low = daily.temperature_2m_min[i],
+        high = daily.temperature_2m_max[i];
+      if (!finite(low) || !finite(high)) return [];
+      return [
+        {
+          date,
+          low,
+          high,
+          chance: daily.precipitation_probability_max[i],
+          mm: daily.precipitation_sum[i],
+          snow: daily.snowfall_sum[i],
+        },
+      ];
+    }) ?? [];
+  const days = [...week, ...extended];
+  const wettest = Math.max(1, ...days.map((d) => d.mm ?? 0));
+  const values = days.flatMap((d) => [d.low, d.high]).filter(finite);
   const min = Math.min(...values),
     range = Math.max(1, Math.max(...values) - min);
   return (
     <div className="wt-week">
-      {week.map(({ date, low, high, chance, mm, snow }, i) => {
+      {days.map(({ date, low, high, chance, mm, snow }, i) => {
         const [weekday, short] = label(date).split(", ");
         return (
           <Fragment key={date}>
+            {i === 7 && (
+              <div className="wt-long">
+                <h3>Extended outlook</h3>
+                <small>
+                  Open-Meteo · Forecasts become less certain further out.
+                </small>
+              </div>
+            )}
             <button aria-expanded={active === date} onClick={() => open(date)}>
               <span className="wt-dayname">
                 {!i ? "Today" : weekday}
@@ -325,7 +356,9 @@ function Outlook({
                 <span className="wt-rain">
                   <CloudRain size={15} />
                   {fmt(chance, "%")}
-                  {finite(mm) && mm > 0 && " · " + fmt(mm, " mm total")}
+                  {finite(mm) &&
+                    mm > 0 &&
+                    " · " + (fmt(mm, "") === "0" ? "<1 mm" : fmt(mm, " mm"))}
                   {finite(snow) && snow > 0 && (
                     <>
                       <Snowflake size={14} />
@@ -333,6 +366,25 @@ function Outlook({
                     </>
                   )}
                 </span>
+              </span>
+              <span
+                className="wt-gauge"
+                aria-label={
+                  finite(mm)
+                    ? fmt(mm, " mm total precipitation")
+                    : "Precipitation unavailable"
+                }
+              >
+                {finite(mm) ? (
+                  <i
+                    style={{
+                      height:
+                        mm > 0 ? "max(3px," + (100 * mm) / wettest + "%)" : 0,
+                    }}
+                  />
+                ) : (
+                  "–"
+                )}
               </span>
               {active === date ? (
                 <ChevronDown size={16} />
@@ -344,7 +396,7 @@ function Outlook({
               <InlineHours
                 date={date}
                 close={() => open(date)}
-                details={() => details(date)}
+                details={i < 7 ? () => details(date) : undefined}
               />
             )}
           </Fragment>
@@ -437,7 +489,7 @@ export function Compare({
       <p>
         {expanded
           ? "High / low in °C · Tap a forecast for details."
-          : "Tap a day for hourly weather. Horizontal bars show the consensus low to high on one weekly temperature scale."}
+          : "Tap a day for hourly weather. Horizontal bars show lows to highs. Blue columns show total precipitation in mm."}
       </p>
       {showPrecip && !expanded && (
         <PrecipWeek

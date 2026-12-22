@@ -41,11 +41,15 @@ test("EWO starts with consensus, opens hourly details and moves health into sett
     uv_index: 2,
   };
   const hourly = Object.fromEntries(
-    Object.entries(current).map(([k, v]) => [k, Array(24).fill(v)]),
+    Object.entries(current).map(([k, v]) => [k, Array(384).fill(v)]),
   );
   hourly.time = Array.from(
-    { length: 24 },
-    (_, i) => date + "T" + String(i).padStart(2, "0") + ":00",
+    { length: 384 },
+    (_, i) =>
+      shift(date, Math.floor(i / 24)) +
+      "T" +
+      String(i % 24).padStart(2, "0") +
+      ":00",
   );
   await page.route("https://**/*", (r) => r.abort());
   await page.route("https://air-quality-api.open-meteo.com/**", (r) =>
@@ -60,8 +64,12 @@ test("EWO starts with consensus, opens hourly details and moves health into sett
           rain_sum: [4, 0, 5, 20, 0, 1, 0],
           showers_sum: [2, 0, 0, 0, 0, 0, 0],
           snowfall_sum: [1, 0, 0, 0, 0, 0.2, 3],
-          time: Array.from({ length: 7 }, (_, i) => shift(date, i)),
-          weather_code: [0],
+          temperature_2m_max: Array(16).fill(8),
+          temperature_2m_min: Array(16).fill(-2),
+          precipitation_sum: Array(16).fill(9),
+          precipitation_probability_max: Array(16).fill(60),
+          time: Array.from({ length: 16 }, (_, i) => shift(date, i)),
+          weather_code: Array(16).fill(0),
           uv_index_max: [3],
         },
       },
@@ -73,12 +81,22 @@ test("EWO starts with consensus, opens hourly details and moves health into sett
   const headers = page.locator(".wt-compare thead th");
   await expect(headers).toHaveCount(0);
   await expect(page.locator("header .wt-now")).toHaveCount(1);
-  await expect(page.locator(".wt-week > button")).toHaveCount(7);
+  await expect(page.locator(".wt-week > button")).toHaveCount(16);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await expect(page.locator(".wt-gauge")).toHaveCount(16);
+  await expect(page.locator(".wt-gauge").first()).toHaveAttribute(
+    "aria-label",
+    "1 mm total precipitation",
+  );
+  await page.locator(".wt-week > button").last().click();
+  await expect(page.locator(".wt-hours > div")).toHaveCount(24);
+  await expect(page.locator(".wt-inline")).not.toContainText(
+    "Consensus details",
+  );
   await page.locator(".wt-week > button").first().click();
   await expect(page.locator(".wt-hours > div")).toHaveCount(24);
   await expect(
@@ -92,17 +110,22 @@ test("EWO starts with consensus, opens hourly details and moves health into sett
   const save = page.getByRole("button", { name: "Save", exact: true });
   await page.getByLabel("EWO settings").click();
   await expect(toggle).not.toBeChecked();
+  await page.getByLabel("Show UV index").uncheck();
+  await page.getByLabel("Show air quality (AQI)").uncheck();
   await toggle.check();
   await save.click();
   await expect(chart).toBeVisible();
   await page.reload();
+  await expect(page.locator(".wt-now")).toBeVisible();
+  await expect(page.locator(".wt-air")).toHaveCount(0);
   await page.locator(".wt-columns button").first().click();
   await expect(page.locator(".wt-columns button").first()).toContainText("6");
   await expect(page.locator(".wt-hours > div")).toHaveCount(24);
+  await expect(page.locator(".wt-inline")).not.toContainText("UV");
   await page.getByText("Compare sources").click();
   await expect(headers).toHaveCount(3);
   await page.getByText("Consensus only").click();
-  await expect(page.locator(".wt-week > button")).toHaveCount(7);
+  await expect(page.locator(".wt-week > button")).toHaveCount(16);
   await expect(headers).toHaveCount(0);
   await expect(page.locator(".wt-health")).toBeHidden();
   await page.getByLabel("EWO settings").click();
