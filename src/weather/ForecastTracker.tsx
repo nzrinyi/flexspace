@@ -1,3 +1,4 @@
+import { Current, LocalWeather, useConditions, Sky } from "./Conditions";
 import { FlexBack } from "../FlexBack";
 import { useDailyPush } from "./DailyPush";
 import { comparisonDay } from "./watch";
@@ -14,7 +15,6 @@ import {
 } from "firebase/firestore";
 import {
   RefreshCw,
-  CloudSun,
   TriangleAlert,
   Settings,
   ChartSpline,
@@ -74,6 +74,7 @@ export default function ForecastTracker({ back }: { back: () => void }) {
     [error, fail] = useState("");
   const modal = useRef<HTMLDialogElement>(null);
   const today = dateKey(now);
+  const conditions = useConditions(today);
   useEffect(() => {
     const clock = setInterval(() => tick(Date.now()), 30000);
     const stop = onSnapshot(
@@ -169,258 +170,281 @@ export default function ForecastTracker({ back }: { back: () => void }) {
     latest?.alerts.filter((a) => !a.expires || Date.parse(a.expires) > now) ||
     [];
   return (
-    <main className="wt">
-      <div className="wt-shell">
-        <div className="wt-top">
-          <FlexBack onClick={back} />
-          <small>{relative(sync?.lastSyncedAt, now)}</small>
-          <button
-            title="EWO settings"
-            aria-label="EWO settings"
-            onClick={() => {
-              const dialog = modal.current!;
-              const form = dialog.querySelector("form")!;
-              form.reset();
-              push.reset();
-              form.querySelector<HTMLInputElement>('[name="token"]')!.value =
-                localStorage.outingToken || "";
-              form.querySelector<HTMLInputElement>('[name="repo"]')!.value =
-                localStorage.outingRepo || "nzrinyi/flexspace";
-              dialog.showModal();
-            }}
-          >
-            <Settings size={18} />
-          </button>
-        </div>
-        <header>
-          <div>
-            <span className="wt-kicker">{label(today)} · Ottawa, ON</span>
-            <h1>EWO</h1>
-            <span>
-              {latest
-                ? stamp(latest.capturedAt) +
-                  " · " +
-                  latest.runSlot +
-                  " snapshot"
-                : "Ottawa local time"}{" "}
-              · {count} sources reporting
-            </span>
-          </div>
-          <div className="wt-today">
-            <CloudSun size={46} />
-            <div>
-              <small>Today’s average high / low</small>
-              <b>
-                {fmt(stats(day, "highC").avg)} / {fmt(stats(day, "lowC").avg)}
-              </b>
-            </div>
-          </div>
-        </header>
-        {alerts.map((a, i) => (
-          <a
-            key={i}
-            className="wt-alert"
-            href={a.url}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <TriangleAlert />
-            <div>
-              <b>{a.title}</b>
-              <small>
-                Environment Canada
-                {a.expires ? " · Until " + stamp(a.expires) : ""} · View
-                bulletin ↗
-              </small>
-            </div>
-          </a>
-        ))}
-        <div className="wt-health">
-          {ids.map((id) => {
-            const p = sync?.providers[id];
-            return (
-              <span
-                key={id}
-                className={p?.status}
-                title={p?.errorMessage || sources[id]}
-              >
-                {sources[id]} ·{" "}
-                {p?.status === "ok" ? p.count + "d" : p?.status || "pending"}
-              </span>
-            );
-          })}
-        </div>
-        {ids
-          .filter((id) => sync?.providers[id]?.status === "error")
-          .map((id) => (
-            <p key={id}>
-              {sources[id]} · {sync?.providers[id]?.errorMessage}
-              {id === "ec_official" && " · Official alerts may be out of date."}
-            </p>
-          ))}
-        {(message || error) && <p role="status">{error || message}</p>}
-        <nav>
-          {tabs.map((name, i) => {
-            const Icon = icons[i];
-            return (
-              <button
-                key={name}
-                aria-pressed={tab === i}
-                onClick={() => select(i)}
-              >
-                <Icon size={17} />
-                {name}
-              </button>
-            );
-          })}
-        </nav>
-        <WeatherFormat.Provider value={fmt}>
-          {!latest ? (
-            <div className="wt-panel">
-              {latest === undefined && !error
-                ? "Loading forecasts…"
-                : "Waiting for the first scheduled forecast."}
-            </div>
-          ) : tab === 0 ? (
-            <Compare
-              latest={latest}
-              today={today}
-              drift={(d) => {
-                pick(d);
-                select(1);
+    <LocalWeather.Provider value={conditions}>
+      <main className="wt">
+        <div className="wt-shell">
+          <div className="wt-top">
+            <FlexBack onClick={back} />
+            <small>{relative(sync?.lastSyncedAt, now)}</small>
+            <button
+              title="EWO settings"
+              aria-label="EWO settings"
+              onClick={() => {
+                const dialog = modal.current!;
+                const form = dialog.querySelector("form")!;
+                form.reset();
+                push.reset();
+                form.querySelector<HTMLInputElement>('[name="token"]')!.value =
+                  localStorage.outingToken || "";
+                form.querySelector<HTMLInputElement>('[name="repo"]')!.value =
+                  localStorage.outingRepo || "nzrinyi/flexspace";
+                dialog.showModal();
               }}
-            />
-          ) : !history ? (
-            <div className="wt-panel">Loading history…</div>
-          ) : tab === 1 ? (
-            <Drift
-              history={history}
-              actuals={actuals}
-              today={today}
-              date={date}
-              pick={pick}
-            />
-          ) : (
-            <Scoreboard history={history} actuals={actuals} today={today} />
+            >
+              <Settings size={18} />
+            </button>
+          </div>
+          <header>
+            <div>
+              <span className="wt-kicker">{label(today)} · Ottawa, ON</span>
+              <h1>EWO</h1>
+              <span>
+                {latest
+                  ? stamp(latest.capturedAt) +
+                    " · " +
+                    latest.runSlot +
+                    " snapshot"
+                  : "Ottawa local time"}{" "}
+                · {count} sources reporting
+              </span>
+            </div>
+            <div className="wt-today">
+              <Sky
+                size={46}
+                code={conditions.forecast?.current.weather_code}
+                night={!conditions.forecast?.current.is_day}
+              />
+              <div>
+                <small>Today’s average high / low</small>
+                <b>
+                  {fmt(stats(day, "highC").avg)} / {fmt(stats(day, "lowC").avg)}
+                </b>
+              </div>
+            </div>
+          </header>
+          <Current fmt={fmt} />
+          {alerts.map((a, i) => (
+            <a
+              key={i}
+              className="wt-alert"
+              href={a.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <TriangleAlert />
+              <div>
+                <b>{a.title}</b>
+                <small>
+                  Environment Canada
+                  {a.expires ? " · Until " + stamp(a.expires) : ""} · View
+                  bulletin ↗
+                </small>
+              </div>
+            </a>
+          ))}
+          {sync?.providers?.ec_official?.status === "error" && (
+            <p>Official alerts may be out of date.</p>
           )}
-        </WeatherFormat.Provider>
-        <dialog
-          ref={modal}
-          onCancel={(e) => {
-            if (push.saving) e.preventDefault();
-          }}
-          onClose={(e) => {
-            e.currentTarget.querySelector("form")?.reset();
-            e.currentTarget.querySelectorAll("details").forEach((section) => {
-              section.open = false;
-            });
-          }}
-        >
-          <form
-            noValidate
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
-                e.preventDefault();
-                e.currentTarget.requestSubmit();
-              }
+          {(message || error) && <p role="status">{error || message}</p>}
+          <nav>
+            {tabs.map((name, i) => {
+              const Icon = icons[i];
+              return (
+                <button
+                  key={name}
+                  aria-pressed={tab === i}
+                  onClick={() => select(i)}
+                >
+                  <Icon size={17} />
+                  {name}
+                </button>
+              );
+            })}
+          </nav>
+          <WeatherFormat.Provider value={fmt}>
+            {!latest ? (
+              <div className="wt-panel">
+                {latest === undefined && !error
+                  ? "Loading forecasts…"
+                  : "Waiting for the first scheduled forecast."}
+              </div>
+            ) : tab === 0 ? (
+              <Compare
+                latest={latest}
+                today={today}
+                drift={(d) => {
+                  pick(d);
+                  select(1);
+                }}
+              />
+            ) : !history ? (
+              <div className="wt-panel">Loading history…</div>
+            ) : tab === 1 ? (
+              <Drift
+                history={history}
+                actuals={actuals}
+                today={today}
+                date={date}
+                pick={pick}
+              />
+            ) : (
+              <Scoreboard history={history} actuals={actuals} today={today} />
+            )}
+          </WeatherFormat.Provider>
+          <dialog
+            ref={modal}
+            onCancel={(e) => {
+              if (push.saving) e.preventDefault();
             }}
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (push.saving) return;
-              const data = new FormData(e.currentTarget);
-              const manual =
-                (e.nativeEvent as SubmitEvent).submitter?.id === "ewo-refresh";
-              const advanced = e.currentTarget.querySelector("#ewo-advanced");
-              if (advanced?.hasAttribute("open")) {
-                const repo =
-                  e.currentTarget.querySelector<HTMLInputElement>(
-                    '[name="repo"]',
-                  )!;
-                if (!repo.reportValidity()) return;
-
-                if (manual && !e.currentTarget.reportValidity()) return;
-              } else if (manual) return;
-              if (!(await push.save())) return;
-              if (advanced?.hasAttribute("open")) {
-                localStorage.outingRepo = String(data.get("repo")).trim();
-                localStorage.outingToken = String(data.get("token")).trim();
-              }
-              const showDecimals = data.has("decimals");
-              localStorage.ewoDecimals = String(showDecimals);
-              setDecimals(showDecimals);
-              modal.current?.close();
-              if (manual) void refresh();
+            onClose={(e) => {
+              e.currentTarget.querySelector("form")?.reset();
+              e.currentTarget.querySelectorAll("details").forEach((section) => {
+                section.open = false;
+              });
             }}
           >
-            <h2>EWO settings</h2>
-            <label className="wt-decimals">
-              <input
-                type="checkbox"
-                name="decimals"
-                defaultChecked={decimals}
-              />
-              Show decimals
-            </label>
-            {push.controls}
-            <details id="ewo-advanced" className="wt-settings-section">
-              <summary>Advanced</summary>
-              <h3>Manual refresh</h3>
-              <p>
-                Scheduled forecasts run automatically. To request a new
-                snapshot, use a GitHub token with Actions write access. Refresh
-                credentials are shared with Little Outings and stored
-                unencrypted in this browser. Use a trusted device.
-              </p>
-              <label>
-                Repository
+            <form
+              noValidate
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+                  e.preventDefault();
+                  e.currentTarget.requestSubmit();
+                }
+              }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (push.saving) return;
+                const data = new FormData(e.currentTarget);
+                const manual =
+                  (e.nativeEvent as SubmitEvent).submitter?.id ===
+                  "ewo-refresh";
+                const advanced = e.currentTarget.querySelector("#ewo-advanced");
+                if (advanced?.hasAttribute("open")) {
+                  const repo =
+                    e.currentTarget.querySelector<HTMLInputElement>(
+                      '[name="repo"]',
+                    )!;
+                  if (!repo.reportValidity()) return;
+
+                  if (manual && !e.currentTarget.reportValidity()) return;
+                } else if (manual) return;
+                if (!(await push.save())) return;
+                if (advanced?.hasAttribute("open")) {
+                  localStorage.outingRepo = String(data.get("repo")).trim();
+                  localStorage.outingToken = String(data.get("token")).trim();
+                }
+                const showDecimals = data.has("decimals");
+                localStorage.ewoDecimals = String(showDecimals);
+                setDecimals(showDecimals);
+                modal.current?.close();
+                if (manual) void refresh();
+              }}
+            >
+              <h2>EWO settings</h2>
+              <label className="wt-decimals">
                 <input
-                  name="repo"
-                  required
-                  pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+"
+                  type="checkbox"
+                  name="decimals"
+                  defaultChecked={decimals}
                 />
+                Show decimals
               </label>
-              <label>
-                GitHub token
-                <input type="password" name="token" required pattern=".*\S.*" />
-              </label>
-              <button
-                id="ewo-refresh"
-                type="submit"
-                disabled={busy || push.saving}
-              >
-                <RefreshCw size={16} className={busy ? "wt-spin" : ""} />
-                {busy ? "Refreshing…" : "Save & refresh"}
-              </button>
-            </details>
-            <details className="wt-settings-section">
-              <summary>Weather sources</summary>
-              <p>
-                Environment and Climate Change Canada,{" "}
-                <a href="https://open-meteo.com/">Open-Meteo</a>,
-                WeatherAPI.com, OpenWeather and{" "}
-                <a href="https://www.met.no/en">MET Norway</a> (aggregated daily
-                under{" "}
-                <a href="https://creativecommons.org/licenses/by/4.0/">
-                  CC BY 4.0
-                </a>
-                ).
-              </p>
-            </details>
-            <div className="wt-line">
-              <button
-                type="button"
-                disabled={push.saving}
-                onClick={() => modal.current?.close()}
-              >
-                Cancel
-              </button>
-              <button className="wt-refresh" disabled={push.saving}>
-                {push.saving ? "Saving…" : "Save"}
-              </button>
-            </div>
-          </form>
-        </dialog>
-      </div>
-    </main>
+              {push.controls}
+              <details id="ewo-advanced" className="wt-settings-section">
+                <summary>Advanced</summary>
+                <h3>Manual refresh</h3>
+                <p>
+                  Scheduled forecasts run automatically. To request a new
+                  snapshot, use a GitHub token with Actions write access.
+                  Refresh credentials are shared with Little Outings and stored
+                  unencrypted in this browser. Use a trusted device.
+                </p>
+                <label>
+                  Repository
+                  <input
+                    name="repo"
+                    required
+                    pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+"
+                  />
+                </label>
+                <label>
+                  GitHub token
+                  <input
+                    type="password"
+                    name="token"
+                    required
+                    pattern=".*\S.*"
+                  />
+                </label>
+                <button
+                  id="ewo-refresh"
+                  type="submit"
+                  disabled={busy || push.saving}
+                >
+                  <RefreshCw size={16} className={busy ? "wt-spin" : ""} />
+                  {busy ? "Refreshing…" : "Save & refresh"}
+                </button>
+              </details>
+              <details className="wt-settings-section">
+                <summary>Weather sources</summary>{" "}
+                <div className="wt-health">
+                  {ids.map((id) => {
+                    const p = sync?.providers[id];
+                    return (
+                      <span
+                        key={id}
+                        className={p?.status}
+                        title={p?.errorMessage || sources[id]}
+                      >
+                        {sources[id]} ·{" "}
+                        {p?.status === "ok"
+                          ? p.count + "d"
+                          : p?.status || "pending"}
+                      </span>
+                    );
+                  })}
+                </div>
+                {ids
+                  .filter((id) => sync?.providers[id]?.status === "error")
+                  .map((id) => (
+                    <p key={id}>
+                      {sources[id]} · {sync?.providers[id]?.errorMessage}
+                      {id === "ec_official" &&
+                        " · Official alerts may be out of date."}
+                    </p>
+                  ))}
+                <p>
+                  Current conditions, hourly forecasts and day icons use
+                  Open-Meteo. Air quality uses CAMS via Open-Meteo.
+                </p>
+                <p>
+                  Environment and Climate Change Canada,{" "}
+                  <a href="https://open-meteo.com/">Open-Meteo</a>,
+                  WeatherAPI.com, OpenWeather and{" "}
+                  <a href="https://www.met.no/en">MET Norway</a> (aggregated
+                  daily under{" "}
+                  <a href="https://creativecommons.org/licenses/by/4.0/">
+                    CC BY 4.0
+                  </a>
+                  ).
+                </p>
+              </details>
+              <div className="wt-line">
+                <button
+                  type="button"
+                  disabled={push.saving}
+                  onClick={() => modal.current?.close()}
+                >
+                  Cancel
+                </button>
+                <button className="wt-refresh" disabled={push.saving}>
+                  {push.saving ? "Saving…" : "Save"}
+                </button>
+              </div>
+            </form>
+          </dialog>
+        </div>
+      </main>
+    </LocalWeather.Provider>
   );
 }

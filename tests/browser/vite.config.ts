@@ -10,7 +10,9 @@ export default defineConfig({
       resolveId(source, importer) {
         if (
           importer?.includes("/src/") &&
-          (source === "./firebase" || source === "../firebase")
+          (source === "./firebase" ||
+            source === "../firebase" ||
+            source === "../publicDb")
         )
           return mock;
       },

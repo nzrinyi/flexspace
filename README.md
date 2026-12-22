@@ -210,7 +210,9 @@ Open [Little Outings](https://flexspace-1.web.app/outings/) and [EWO](https://fl
 
 ### EWO daily notifications
 
-On each phone open EWO → Settings → Daily notification, choose an Ottawa time and readings, then Save and grant permission. On iPhone or iPad use the installed Home Screen app (iOS or iPadOS 16.4+). Turn the switch off and save to remove the subscription. No GitHub token is needed.
+On each desktop browser or phone open EWO → Settings → Daily notification, choose an Ottawa time and readings, then Save and grant permission. On iPhone or iPad use the installed Home Screen app (iOS or iPadOS 16.4+). Turn the switch off and save to remove the subscription. No GitHub token is needed.
+
+Use **Test notification** to check local display permission. Save with daily notifications enabled to recheck the browser subscription and its Firestore record. After `npm run build`, `node tests/ewo-desktop.mjs` tests display and a simulated push in Chromium. This test does not contact a real push gateway.
 
 The EWO daily notifications workflow initializes VAPID credentials once using the existing Admin service account. Manual dispatch initializes and checks the live Open-Meteo feed without sending. Keep ewo_private and ewo_delivery server-only. The browser reads the public key from ewo_config/push. Firebase anonymous authentication associates each browser with its own ewo_devices document.
 

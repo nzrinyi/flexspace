@@ -165,3 +165,7 @@ export async function runTransaction(_db: any, fn: any) {
 export async function getDocs(ref: any) {
   return collectionSnapshot(ref.path);
 }
+
+export const getDocFromServer = getDoc;
+export const limit = () => null;
+export const getAuth = () => ({currentUser:user, authStateReady: async () => {}});

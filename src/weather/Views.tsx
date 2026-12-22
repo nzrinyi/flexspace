@@ -1,3 +1,4 @@
+import { Sky, Hourly, LocalWeather } from "./Conditions";
 import { comparisonDay, weeklyWatch } from "./watch";
 import {
   createContext,
@@ -169,6 +170,7 @@ function ForecastDetails({
             <X size={18} />
           </button>
         </div>
+        {!id && <Hourly date={date} fmt={fmt} />}
         {f?.condition && <p>{f.condition}</p>}
         {id && !f && <p>This source has no forecast for this date.</p>}
         {f && id && !day[id] && (
@@ -238,6 +240,8 @@ export function Compare({
 }) {
   const fmt = useContext(WeatherFormat);
   const table = usePinnedHeader();
+  const [expanded, expand] = useState(false);
+  const daily = useContext(LocalWeather).forecast?.daily;
   const [selection, select] = useState<Selection | null>(null);
   const trigger = (date: string, id?: string) => (
     <button
@@ -248,9 +252,9 @@ export function Compare({
     />
   );
   const watch = weeklyWatch(latest, today, fmt);
-  const active = ids.filter((id) =>
-    Object.values(latest.days).some((d) => d[id]),
-  );
+  const active = !expanded
+    ? []
+    : ids.filter((id) => Object.values(latest.days).some((d) => d[id]));
   return (
     <section className="wt-panel">
       <aside className={"wt-watch " + watch.notes[0].kind}>
@@ -269,16 +273,31 @@ export function Compare({
                   : Sun;
           return (
             <p key={kind}>
-              <Icon size={18} aria-hidden />
+              <Icon
+                size={18}
+                style={{
+                  color:
+                    Icon === Sun
+                      ? "#e6a700"
+                      : Icon === Snowflake
+                        ? "#2989cb"
+                        : undefined,
+                }}
+                aria-hidden
+              />
               {text}
             </p>
           );
         })}
       </aside>
-      <h2>7-day comparison</h2>
+      <div className="wt-line">
+        <h2>7-day forecast</h2>
+        <button aria-pressed={expanded} onClick={() => expand(!expanded)}>
+          {expanded ? "Consensus only" : "Compare sources"}
+        </button>
+      </div>
       <p>
-        High / low in °C · Precipitation chance and total · Snow depth forecast.
-        Tap a forecast for details or a date for its history.
+        High / low in °C · Tap a day for hourly weather and forecast history.
       </p>
       <div className="wt-scroll">
         <table className="wt-compare" ref={table}>
@@ -301,10 +320,15 @@ export function Compare({
               return (
                 <tr key={date}>
                   <th>
-                    <button onClick={() => drift(date)}>
+                    <button
+                      aria-haspopup="dialog"
+                      onClick={() => select({ date })}
+                    >
                       {i === 0 ? "Today" : label(date).split(",")[0]}
                       <small>{label(date).split(", ")[1]}</small>
-                      <ChartNoAxesCombined size={16} />
+                      <Sky
+                        code={daily?.weather_code[daily.time.indexOf(date)]}
+                      />
                     </button>
                   </th>
                   <td className="wt-mean">
@@ -364,13 +388,15 @@ export function Compare({
           drift={drift}
         />
       )}
-      <p>
-        Outliers differ from the median by at least 3°C or disagree on
-        measurable precipitation or snow. Dashes indicate missing forecasts.
-        Environment Canada pairs each daytime high with the following overnight
-        low. Partial days are excluded from averages, watches and outlier
-        checks.
-      </p>
+      {expanded && (
+        <p>
+          Outliers differ from the median by at least 3°C or disagree on
+          measurable precipitation or snow. Dashes indicate missing forecasts.
+          Environment Canada pairs each daytime high with the following
+          overnight low. Partial days are excluded from averages, watches and
+          outlier checks.
+        </p>
+      )}
     </section>
   );
 }
@@ -435,8 +461,8 @@ export function Drift({
         </summary>
         <p>
           <strong>Did the forecast change?</strong> Pick one day, like Saturday.
-          On Monday, a source might predict 2 cm of snow for Saturday. On Friday,
-          it might predict 8 cm. That change is called drift.
+          On Monday, a source might predict 2 cm of snow for Saturday. On
+          Friday, it might predict 8 cm. That change is called drift.
         </p>
         <p>
           <strong>Follow one colour.</strong> Each colour is a weather source.
@@ -445,9 +471,10 @@ export function Drift({
           see the numbers at each update.
         </p>
         <p>
-          <strong>How close was it?</strong> After the day passes, look for
-          the horizontal dashed line. It shows what happened, or an estimate if marked
-          “Estimated”. The closer a dot is to that line, the better the guess.
+          <strong>How close was it?</strong> After the day passes, look for the
+          horizontal dashed line. It shows what happened, or an estimate if
+          marked “Estimated”. The closer a dot is to that line, the better the
+          guess.
         </p>
       </details>
       <div className="wt-strip">
@@ -635,24 +662,25 @@ export function Scoreboard({
         </summary>
         <p>
           <strong>Who came closest?</strong> A {lead}-day lead means we check
-          the last forecast made {lead} {lead === 1 ? "day" : "days"} ahead.
-          For Saturday, that’s {lead === 1 ? "Friday" : lead === 3 ? "Wednesday" : "Monday"}.
+          the last forecast made {lead} {lead === 1 ? "day" : "days"} ahead. For
+          Saturday, that’s{" "}
+          {lead === 1 ? "Friday" : lead === 3 ? "Wednesday" : "Monday"}.
         </p>
         <p>
           <strong>High and Low MAE</strong> show how far off the temperatures
-          were on average. If the high was 5°C, guesses of 3°C and 7°C both
-          miss by 2°C. Smaller is better. The smallest average miss across
-          highs and lows wins.
+          were on average. If the high was 5°C, guesses of 3°C and 7°C both miss
+          by 2°C. Smaller is better. The smallest average miss across highs and
+          lows wins.
         </p>
         <p>
           <strong>Precip. hit and Snow hit</strong> ask two yes-or-no questions.
-          Was it wet? Did it snow? Getting 8 out of 10 right is 80%.
-          Correct dry days count too. The amount doesn’t affect these scores.
+          Was it wet? Did it snow? Getting 8 out of 10 right is 80%. Correct dry
+          days count too. The amount doesn’t affect these scores.
         </p>
         <p>
-          <strong>Days</strong> counts the days we could check. A win over
-          30 days tells you more than a win over just 2. A dash means there
-          wasn’t enough information to score that measure.
+          <strong>Days</strong> counts the days we could check. A win over 30
+          days tells you more than a win over just 2. A dash means there wasn’t
+          enough information to score that measure.
         </p>
       </details>
       <div className="wt-strip">

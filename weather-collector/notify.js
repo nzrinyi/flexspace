@@ -33,7 +33,10 @@ const options = {
 
 async function deliver(doc, ledger, date, weather) {
   const { subscription, fields } = doc.data();
-  if (!trustedEndpoint(subscription.endpoint)) return;
+  if (!trustedEndpoint(subscription.endpoint)) {
+    console.warn("Unrecognized push gateway");
+    return;
+  }
   // Claim once per installation and Ottawa date, even after a settings edit.
   const claimed = await db.runTransaction(async (tx) => {
     const [current, sent] = await tx.getAll(doc.ref, ledger);
@@ -52,13 +55,14 @@ async function deliver(doc, ledger, date, weather) {
       JSON.stringify({ body: message(weather, fields), date }),
       options,
     );
+    console.log("Push accepted by gateway");
   } catch (error) {
     const status = error.statusCode;
     if (status === 404 || status === 410)
       await doc.ref.delete({ lastUpdateTime: doc.updateTime }).catch(() => {});
     else {
       console.warn("Push delivery failed", Number(status) || "transport");
-      if (status === 429 || status >= 500) await ledger.delete();
+      if (!status || status === 429 || status >= 500) await ledger.delete();
     }
   }
 }
@@ -67,6 +71,7 @@ async function run() {
   const until = Date.now() + 180 * 60000;
   while (Date.now() < until) {
     const docs = (await db.collection("ewo_devices").get()).docs;
+    console.log("Daily subscriptions:", docs.length);
     if (!docs.length) return;
     const ledgers = await db.getAll(
       ...docs.map((d) => db.doc("ewo_delivery/" + d.id)),

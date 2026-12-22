@@ -42,9 +42,21 @@ const installFirst =
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 async function registration() {
-  const worker = await navigator.serviceWorker.getRegistration("/weather/");
-  if (!worker) throw Error("Reload EWO online to finish installing updates.");
-  return navigator.serviceWorker.ready;
+  await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) =>
+      setTimeout(
+        () =>
+          reject(
+            Error(
+              "EWO's notification worker isn't ready. Reload online and retry.",
+            ),
+          ),
+        12000,
+      ),
+    ),
+  ]);
 }
 async function store(settings: Settings) {
   if (!navigator.onLine)
@@ -78,21 +90,43 @@ async function store(settings: Settings) {
       throw Error(
         "Daily notifications are still being set up. Please try again later.",
       );
-    const existing = await manager.getSubscription();
+    let existing = await manager.getSubscription();
+    const keyBytes = Uint8Array.from(
+      atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")),
+      (c) => c.charCodeAt(0),
+    );
+    const previous = existing?.options.applicationServerKey;
+    if (
+      existing &&
+      previous &&
+      (previous.byteLength !== keyBytes.length ||
+        new Uint8Array(previous).some((byte, i) => byte !== keyBytes[i]))
+    ) {
+      await existing.unsubscribe();
+      existing = null;
+    }
     const sub =
       existing ??
       (await manager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: publicKey,
+        applicationServerKey: keyBytes,
       }));
     const { endpoint, keys } = sub.toJSON();
     try {
-      await setDoc(ref, {
-        subscription: { endpoint, keys },
-        time: settings.time,
-        fields: settings.fields,
-        enabledAt: serverTimestamp(),
-      });
+      const saved = existing && (await getDocFromServer(ref)).data();
+      if (
+        !saved ||
+        saved.subscription?.endpoint !== endpoint ||
+        saved.subscription.keys?.auth !== keys?.auth ||
+        saved.time !== settings.time ||
+        JSON.stringify(saved.fields) !== JSON.stringify(settings.fields)
+      )
+        await setDoc(ref, {
+          subscription: { endpoint, keys },
+          time: settings.time,
+          fields: settings.fields,
+          enabledAt: serverTimestamp(),
+        });
     } catch (e) {
       if (!existing) await sub.unsubscribe().catch(() => {});
       throw e;
@@ -105,7 +139,39 @@ export function useDailyPush() {
   const [draft, set] = useState(read),
     [error, fail] = useState(""),
     [saving, busy] = useState(false);
+  const [result, report] = useState("");
+  async function testDisplay() {
+    busy(true);
+    fail("");
+    report("");
+    try {
+      if (
+        Notification.permission !== "granted" &&
+        (await Notification.requestPermission()) !== "granted"
+      )
+        throw Error("Allow notifications in your browser’s site settings.");
+      const worker = await registration();
+      await worker.showNotification("EWO · Ottawa", {
+        body: "Test notification from EWO",
+        icon: "/ewo-192.png",
+        tag: "ewo-test",
+        data: { app: "weather" },
+      });
+      const subscription = await worker.pushManager.getSubscription();
+      report(
+        "Display test sent. If nothing appeared, check system notification settings and Focus mode. " +
+          (subscription && read().enabled
+            ? "Browser subscription found."
+            : "Save to register daily delivery."),
+      );
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Unable to display notifications.");
+    } finally {
+      busy(false);
+    }
+  }
   function reset() {
+    report("");
     const saved = read();
     set(saved);
     fail(
@@ -116,7 +182,8 @@ export function useDailyPush() {
   }
   async function save() {
     const saved = read();
-    if (JSON.stringify(saved) === JSON.stringify(draft)) return true;
+    if (!draft.enabled && JSON.stringify(saved) === JSON.stringify(draft))
+      return true;
     if (draft.enabled && (!draft.time || !draft.fields.length)) {
       fail("Choose a time and at least one weather detail.");
       return false;
@@ -130,9 +197,13 @@ export function useDailyPush() {
       return true;
     } catch (e) {
       fail(
-        e instanceof Error && e.name === "Error"
-          ? e.message
-          : "Couldn’t save notifications. Check your connection and notification permission, then try again.",
+        e instanceof Error && e.name === "NotAllowedError"
+          ? "Allow notifications in browser site settings, then save again."
+          : e instanceof Error && e.name === "AbortError"
+            ? "Browser push registration failed. Check the browser’s push messaging service and retry."
+            : e instanceof Error && e.name === "Error"
+              ? e.message
+              : "Couldn’t save notifications. Check your connection and notification permission, then try again.",
       );
       return false;
     } finally {
@@ -196,6 +267,12 @@ export function useDailyPush() {
           </p>
         </fieldset>
       )}
+      {available && (
+        <button type="button" disabled={saving} onClick={testDisplay}>
+          Test notification
+        </button>
+      )}
+      {result && <p role="status">{result}</p>}
       {error && <p role="alert">{error}</p>}
     </section>
   );
