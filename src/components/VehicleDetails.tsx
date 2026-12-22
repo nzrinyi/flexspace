@@ -1,5 +1,5 @@
 import { driveCode } from "../domain/powertrains";
-import { DrivePill, PowertrainPills } from "./PowertrainPills";
+import { DrivePill, PowertrainPills, ElectricSummary } from "./PowertrainPills";
 import { fitSummary } from "../domain/recommendations";
 import { useEffect, useRef, useState } from "react";
 import type {
@@ -122,11 +122,10 @@ export function VehicleDetails({
         </button>
       </div>
       <div className="dialog-content">
-        <p className="eyebrow">
-          {vehicle.year} · {vehicle.bodyStyle}
-        </p>
+        <p className="eyebrow">{vehicle.bodyStyle}</p>
         <h1 id="vehicle-title">{vehicle.name}</h1>
         <PowertrainPills vehicle={vehicle} />
+        <ElectricSummary vehicle={vehicle} detail />
         <small>
           Options depend on trim. The starting price may be for a different
           powertrain.
@@ -333,9 +332,8 @@ export function VehicleDetails({
         <section>
           <h2>Catalogue & sources</h2>
           <p>
-            Model year {vehicle.year} · {vehicle.seats} seats ·{" "}
-            {vehicle.cargoLitres} L cargo · {vehicle.drivetrain} · Reference
-            powertrain{" "}
+            {vehicle.seats} seats · {vehicle.cargoLitres} L cargo ·{" "}
+            {vehicle.drivetrain} · Reference powertrain{" "}
             <DrivePill
               code={driveCode(
                 vehicle.powertrain,

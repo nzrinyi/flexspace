@@ -265,7 +265,7 @@ test("vehicle details preselect the vehicle and its price in quote and drive for
   await navigate(page, "Browse vehicles");
   const card = page
     .locator(".vehicle-card-main")
-    .filter({ has: page.getByText("Honda CR-V", { exact: true }) });
+    .filter({ has: page.getByText("2026 Honda CR-V", { exact: true }) });
   await card.click();
   await page.getByRole("button", { name: "Add quote", exact: true }).click();
   await expect(
@@ -277,7 +277,7 @@ test("vehicle details preselect the vehicle and its price in quote and drive for
   await navigate(page, "Browse vehicles");
   await page
     .locator(".vehicle-card-main")
-    .filter({ has: page.getByText("Nissan Rogue", { exact: true }) })
+    .filter({ has: page.getByText("2026 Nissan Rogue", { exact: true }) })
     .click();
   await page
     .getByRole("button", { name: "Plan a test drive", exact: true })
@@ -395,11 +395,16 @@ test("powertrain pills find plug-in variants and distinguish mild hybrids", asyn
     cards.filter({ hasNot: page.locator(".drive-PHEV") }),
   ).toHaveCount(0);
   const mazda = cards.filter({
-    has: page.getByText("Mazda CX-70", { exact: true }),
+    has: page.getByText("2026 Mazda CX-70", { exact: true }),
   });
   await expect(mazda.locator(".drive-MHEV")).toBeVisible();
   await expect(mazda.locator(".drive-HEV")).toHaveCount(0);
   await expect(cards.filter({ hasText: "Honda CR-V" })).toHaveCount(0);
+  await expect(mazda).toContainText("≈42 km electric");
+  await expect(mazda).toContainText("17.8 kWh");
+  await expect(cards.filter({ hasText: "2027 Mazda CX-70" })).toContainText(
+    "range unconfirmed",
+  );
   await mazda.click();
   await expect(
     page.getByRole("dialog").locator(".trim-options .drive-PHEV"),

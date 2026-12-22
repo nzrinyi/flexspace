@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { VEHICLES } from "../src/vehicles";
+import { electricSpecs, electricValue } from "../src/domain/electricSpecs";
+import { driveOptions } from "../src/domain/powertrains";
+
+test("catalogue labels use a single leading model year", () => {
+  for (const v of VEHICLES)
+    assert.equal(v.name, `${v.year} ${v.make} ${v.model}`);
+});
+
+test("electric estimates apply only to the catalogued year and plug-in variant", () => {
+  const vehicle = (id: string) => VEHICLES.find(v => v.id === id)!;
+  for (const v of VEHICLES.filter(electricSpecs)) {
+    assert.equal(v.year, 2026);
+    assert.ok(driveOptions(v).includes("PHEV"));
+  }
+  assert.equal(electricValue(vehicle("cx70"), "rangeKm"), "≈42 km");
+  assert.equal(electricValue(vehicle("cx70-2027"), "rangeKm"), "Unconfirmed");
+  assert.equal(electricValue(vehicle("crv"), "rangeKm"), "—");
+});

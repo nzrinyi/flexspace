@@ -1,3 +1,5 @@
+import { electricSpecs, electricValue } from "../domain/electricSpecs";
+import { BatteryCharging } from "lucide-react";
 import {
   codes,
   driveOptions,
@@ -70,5 +72,34 @@ export function PowertrainPicker({
         comparing. 2027 options are provisional.
       </small>
     </div>
+  );
+}
+
+export function ElectricSummary({
+  vehicle,
+  detail = false,
+}: {
+  vehicle: VehicleReference;
+  detail?: boolean;
+}) {
+  const spec = electricSpecs(vehicle);
+  if (!spec)
+    return driveOptions(vehicle).includes("PHEV") ? (
+      <small>PHEV electric range unconfirmed</small>
+    ) : null;
+  return (
+    <span className="ev-summary">
+      <span>
+        <BatteryCharging size={18} aria-hidden /> PHEV ·{" "}
+        {electricValue(vehicle, "rangeKm")} electric
+      </span>
+      <small>{electricValue(vehicle, "batteryKWh")} battery · Estimate</small>
+      {detail && (
+        <small>
+          {spec.variant} on a full charge. Cold weather, cabin heat and highway
+          speeds can reduce range. Confirm the exact trim with the dealer.
+        </small>
+      )}
+    </span>
   );
 }

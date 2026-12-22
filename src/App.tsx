@@ -1,5 +1,6 @@
 import {
   PowertrainPills,
+  ElectricSummary,
   PowertrainPicker,
 } from "./components/PowertrainPills";
 import {
@@ -1033,10 +1034,7 @@ function AuthenticatedSession({
       const isHybrid = options.some((code) => code !== "ICE");
       return (
         (filters.year === "All" || String(vehicle.year) === filters.year) &&
-        (!search ||
-          `${vehicle.year} ${vehicle.make} ${vehicle.model}`
-            .toLowerCase()
-            .includes(search)) &&
+        (!search || vehicle.name.toLowerCase().includes(search)) &&
         (filters.bodyStyle === "All" ||
           vehicle.bodyStyle === filters.bodyStyle) &&
         (filters.drivetrain === "All" ||
@@ -1320,9 +1318,7 @@ function AuthenticatedSession({
           </p>
           {hiddenModels.map((v) => (
             <div className="action-row" key={v.id}>
-              <span>
-                {v.year} {v.make} {v.model}
-              </span>
+              <span>{v.name}</span>
               <button onClick={() => toggleHidden(v.id)}>Restore</button>
             </div>
           ))}
@@ -2430,8 +2426,8 @@ function VehicleCard({
       <button className="vehicle-card-main" onClick={onSelect}>
         <VehicleImage vehicle={vehicle} />
         <strong>{vehicle.name}</strong>
-        {vehicle.year === 2026 && <small>2026</small>}
         <PowertrainPills vehicle={vehicle} />
+        <ElectricSummary vehicle={vehicle} />
         <span>
           {actualPriceLabel} ${actualPrice.toLocaleString("en-CA")} •{" "}
           {vehicle.drivetrain}
@@ -2452,7 +2448,7 @@ function VehicleCard({
       <button
         className="vehicle-visibility"
         onClick={onVisibility}
-        aria-label={`${hidden ? "Restore" : "Hide"} ${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+        aria-label={`${hidden ? "Restore" : "Hide"} ${vehicle.name}`}
       >
         {hidden ? "Restore vehicle" : "Hide vehicle"}
       </button>

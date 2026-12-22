@@ -244,7 +244,6 @@ const models2027 = models2026
       ...base,
       id: base.id + '-2027',
       year: 2027,
-      name: '2027 ' + base.name,
       manufacturerUrl: base.manufacturerUrl.includes('2026')
         ? new URL(base.manufacturerUrl).origin
         : base.manufacturerUrl,
@@ -266,4 +265,7 @@ const models2027 = models2026
     return model;
   });
 
-export const VEHICLES = [...models2026, ...models2027];
+export const VEHICLES: VehicleReference[] = [...models2026, ...models2027].map(vehicle => ({
+  ...vehicle,
+  name: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+}));

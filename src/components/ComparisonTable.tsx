@@ -1,3 +1,4 @@
+import { electricValue } from "../domain/electricSpecs";
 import { driveOptions } from "../domain/powertrains";
 import { PowertrainPills } from "./PowertrainPills";
 import { fitSummary } from "../domain/recommendations";
@@ -106,8 +107,13 @@ export function ComparisonTable({
     },
     {
       group: "Catalogue · verify chosen-trim specifications",
-      label: "Model year",
-      value: (v) => String(v.year),
+      label: "PHEV electric-only range (est.)",
+      value: (v) => electricValue(v, "rangeKm"),
+    },
+    {
+      group: "Catalogue · verify chosen-trim specifications",
+      label: "PHEV battery capacity (est.)",
+      value: (v) => electricValue(v, "batteryKWh"),
     },
     {
       group: "Catalogue · verify chosen-trim specifications",
@@ -244,10 +250,7 @@ export function ComparisonTable({
                           if (/^\d+$/.test(raw)) onReorder(+raw, i);
                         }}
                       >
-                        <strong>
-                          {v.year === 2026 ? "2026 " : ""}
-                          {v.name}
-                        </strong>
+                        <strong>{v.name}</strong>
                         <PowertrainPills vehicle={v} />
                         {v.year === 2027 && (
                           <small>2026 planning baseline</small>

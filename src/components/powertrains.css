@@ -70,3 +70,20 @@
 .comparison-table .drive-pills {
   margin-top: 8px;
 }
+.ev-summary {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  background: #edf8f3;
+  color: #115741;
+  border-radius: 12px;
+  font-size: 14px;
+  text-align: left;
+}
+.ev-summary > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.ev-summary small {line-height:1.5;color:#355c50}
