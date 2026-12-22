@@ -104,19 +104,22 @@ export function Sky({
                   ? ([
                       night ? CloudMoon : CloudSun,
                       "Partly cloudy",
-                      night ? "#9c90db" : "#edae16",
+                      night ? "#ce921c" : "#edae16",
                     ] as const)
                   : ([
                       night ? Moon : Sun,
                       "Clear",
-                      night ? "#9c90db" : "#efb000",
+                      night ? "#ce921c" : "#efb000",
                     ] as const);
   return (
     <Icon
       role="img"
       aria-label={title}
       size={size}
-      style={{ color, fill: code === 0 ? "#ffda55" : "none" }}
+      style={{
+        color,
+        fill: code === 0 ? (night ? "#ffd263" : "#ffda55") : "none",
+      }}
     />
   );
 }
@@ -136,38 +139,56 @@ function uv(v: number | undefined, fmt: Format) {
                 ? "Very high"
                 : "Extreme");
 }
-export function Current({ fmt }: { fmt: Format }) {
+export function Current({
+  fmt,
+  high,
+  low,
+}: {
+  fmt: Format;
+  high: number | null;
+  low: number | null;
+}) {
   const { forecast, aqi } = useContext(LocalWeather),
     c = forecast?.current;
   return (
     <div className="wt-now">
-      <span>
-        Now <b>{fmt(c?.temperature_2m, "°C")}</b> · Feels like{" "}
-        <b>{fmt(c?.apparent_temperature, "°C")}</b>
-      </span>
-      <span>
-        UV <b>{uv(c?.uv_index, fmt)}</b>
-      </span>
-      <span>
-        Air quality (US AQI){" "}
-        <b>
-          {aqi == null
-            ? "—"
-            : Math.round(aqi) +
-              " · " +
-              (aqi <= 50
-                ? "Good"
-                : aqi <= 100
-                  ? "Moderate"
-                  : aqi <= 150
-                    ? "Unhealthy for sensitive groups"
-                    : aqi <= 200
-                      ? "Unhealthy"
-                      : aqi <= 300
-                        ? "Very unhealthy"
-                        : "Hazardous")}
-        </b>
-      </span>
+      <div className="wt-temp">
+        <Sky size={48} code={c?.weather_code} night={!c?.is_day} />
+        <div>
+          <small>Now</small>
+          <strong>{fmt(c?.temperature_2m, "°C")}</strong>
+        </div>
+      </div>
+      <div className="wt-feels">
+        Feels like <b>{fmt(c?.apparent_temperature, "°C")}</b>
+        <br />
+        High <b>{fmt(high)}</b> · Low <b>{fmt(low)}</b>
+      </div>
+      <div className="wt-air">
+        <span>
+          UV <b>{uv(c?.uv_index, fmt)}</b>
+        </span>
+        <span>
+          Air quality (US AQI){" "}
+          <b>
+            {aqi == null
+              ? "—"
+              : Math.round(aqi) +
+                " · " +
+                (aqi <= 50
+                  ? "Good"
+                  : aqi <= 100
+                    ? "Moderate"
+                    : aqi <= 150
+                      ? "Unhealthy for sensitive groups"
+                      : aqi <= 200
+                        ? "Unhealthy"
+                        : aqi <= 300
+                          ? "Very unhealthy"
+                          : "Hazardous")}
+          </b>
+        </span>
+      </div>
     </div>
   );
 }

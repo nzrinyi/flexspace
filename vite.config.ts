@@ -22,6 +22,7 @@ export default defineConfig({
           "/ewo.svg",
           "/ewo-180.png",
           "/ewo-192.png",
+          "/ewo-badge.png",
           "/ewo-512.png",
           "/manifest.webmanifest",
           "/outings.svg",

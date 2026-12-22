@@ -154,6 +154,7 @@ export function useDailyPush() {
       await worker.showNotification("EWO · Ottawa", {
         body: "Test notification from EWO",
         icon: "/ewo-192.png",
+        badge: "/ewo-badge.png",
         tag: "ewo-test",
         data: { app: "weather" },
       });

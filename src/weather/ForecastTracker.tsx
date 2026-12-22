@@ -1,4 +1,4 @@
-import { Current, LocalWeather, useConditions, Sky } from "./Conditions";
+import { Current, LocalWeather, useConditions } from "./Conditions";
 import { FlexBack } from "../FlexBack";
 import { useDailyPush } from "./DailyPush";
 import { comparisonDay } from "./watch";
@@ -162,10 +162,7 @@ export default function ForecastTracker({ back }: { back: () => void }) {
       setBusy(false);
     }
   }
-  const day = latest ? comparisonDay(latest, today) : {},
-    count = Object.values(sync?.providers || {}).filter(
-      (p) => p.status === "ok",
-    ).length;
+  const day = latest ? comparisonDay(latest, today) : {};
   const alerts =
     latest?.alerts.filter((a) => !a.expires || Date.parse(a.expires) > now) ||
     [];
@@ -195,34 +192,16 @@ export default function ForecastTracker({ back }: { back: () => void }) {
             </button>
           </div>
           <header>
-            <div>
-              <span className="wt-kicker">{label(today)} · Ottawa, ON</span>
+            <div className="wt-location">
               <h1>EWO</h1>
-              <span>
-                {latest
-                  ? stamp(latest.capturedAt) +
-                    " · " +
-                    latest.runSlot +
-                    " snapshot"
-                  : "Ottawa local time"}{" "}
-                · {count} sources reporting
-              </span>
+              <span className="wt-kicker">{label(today)} · Ottawa, ON</span>
             </div>
-            <div className="wt-today">
-              <Sky
-                size={46}
-                code={conditions.forecast?.current.weather_code}
-                night={!conditions.forecast?.current.is_day}
-              />
-              <div>
-                <small>Today’s average high / low</small>
-                <b>
-                  {fmt(stats(day, "highC").avg)} / {fmt(stats(day, "lowC").avg)}
-                </b>
-              </div>
-            </div>
+            <Current
+              fmt={fmt}
+              high={stats(day, "highC").avg}
+              low={stats(day, "lowC").avg}
+            />
           </header>
-          <Current fmt={fmt} />
           {alerts.map((a, i) => (
             <a
               key={i}
@@ -386,7 +365,12 @@ export default function ForecastTracker({ back }: { back: () => void }) {
                 </button>
               </details>
               <details className="wt-settings-section">
-                <summary>Weather sources</summary>{" "}
+                <summary>Weather sources</summary>
+                {latest && (
+                  <p>
+                    {latest.runSlot} snapshot · {stamp(latest.capturedAt)}
+                  </p>
+                )}{" "}
                 <div className="wt-health">
                   {ids.map((id) => {
                     const p = sync?.providers[id];

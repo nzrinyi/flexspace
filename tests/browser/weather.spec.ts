@@ -61,12 +61,22 @@ test("EWO starts with consensus, opens hourly details and moves health into sett
   await expect(page.locator(".wt-now")).toContainText("Feels like 1°C");
   await expect(page.locator(".wt-now")).toContainText("34 · Good");
   const headers = page.locator(".wt-compare thead th");
-  await expect(headers).toHaveCount(2);
+  await expect(headers).toHaveCount(0);
+  await expect(page.locator("header .wt-now")).toHaveCount(1);
+  await expect(page.locator(".wt-week button")).toHaveCount(7);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   await page.getByRole("button", { name: /Today/ }).click();
   await expect(page.locator(".wt-hours > div")).toHaveCount(24);
   await page.getByLabel("Close details").click();
   await page.getByText("Compare sources").click();
   await expect(headers).toHaveCount(3);
+  await page.getByText("Consensus only").click();
+  await expect(page.locator(".wt-week button")).toHaveCount(7);
+  await expect(headers).toHaveCount(0);
   await expect(page.locator(".wt-health")).toBeHidden();
   await page.getByLabel("EWO settings").click();
   await page.getByText("Weather sources", { exact: true }).click();

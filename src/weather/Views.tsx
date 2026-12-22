@@ -10,6 +10,7 @@ import {
 import {
   CircleHelp,
   ChevronDown,
+  ChevronRight,
   CloudRain,
   X,
   Sun,
@@ -86,9 +87,10 @@ function Consensus({ day }: { day: Day }) {
 }
 // Horizontal overflow makes the scroller the sticky containing block. Move the
 // original header vertically so it always shares the table's column widths.
-function usePinnedHeader() {
+function usePinnedHeader(expanded: boolean) {
   const ref = useRef<HTMLTableElement>(null);
   useLayoutEffect(() => {
+    if (!expanded) return;
     const table = ref.current!,
       head = table.tHead!;
     const pin = () => {
@@ -107,7 +109,7 @@ function usePinnedHeader() {
       window.removeEventListener("scroll", pin);
       window.removeEventListener("resize", pin);
     };
-  }, []);
+  }, [expanded]);
   return ref;
 }
 
@@ -229,6 +231,82 @@ function ForecastDetails({
     </dialog>
   );
 }
+function Outlook({
+  latest,
+  today,
+  open,
+}: {
+  latest: Snapshot;
+  today: string;
+  open: (date: string) => void;
+}) {
+  const fmt = useContext(WeatherFormat);
+  const daily = useContext(LocalWeather).forecast?.daily;
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const date = shift(today, i),
+      day = comparisonDay(latest, date);
+    return {
+      date,
+      low: stats(day, "lowC").avg,
+      high: stats(day, "highC").avg,
+      chance: stats(day, "precipProb").avg,
+      mm: stats(day, "precipMm").avg,
+      snow: stats(day, "snowCm").avg,
+    };
+  });
+  const values = week.flatMap((d) => [d.low, d.high]).filter(finite);
+  const min = Math.min(...values),
+    range = Math.max(1, Math.max(...values) - min);
+  return (
+    <div className="wt-week">
+      {week.map(({ date, low, high, chance, mm, snow }, i) => {
+        const [weekday, short] = label(date).split(", ");
+        return (
+          <button key={date} aria-haspopup="dialog" onClick={() => open(date)}>
+            <span className="wt-dayname">
+              {!i ? "Today" : weekday}
+              <small>{!i ? "Hourly" : short}</small>
+            </span>
+            <span>
+              <Sky
+                code={daily?.weather_code[daily.time.indexOf(date)]}
+                size={32}
+              />
+            </span>
+            <span className="wt-daydata">
+              <span className="wt-range">
+                <span aria-label="Low">{fmt(low)}</span>
+                <span className="wt-track">
+                  {finite(low) && finite(high) && (
+                    <i
+                      style={{
+                        left: ((low - min) / range) * 100 + "%",
+                        right: (1 - (high - min) / range) * 100 + "%",
+                      }}
+                    />
+                  )}
+                </span>
+                <b aria-label="High">{fmt(high)}</b>
+              </span>
+              <span className="wt-rain">
+                <CloudRain size={15} />
+                {fmt(chance, "%")}
+                {finite(mm) && mm > 0 && " · " + fmt(mm, " mm")}
+                {finite(snow) && snow > 0 && (
+                  <>
+                    <Snowflake size={14} />
+                    {fmt(snow, " cm")}
+                  </>
+                )}
+              </span>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 export function Compare({
   latest,
   today,
@@ -239,8 +317,8 @@ export function Compare({
   drift: (date: string) => void;
 }) {
   const fmt = useContext(WeatherFormat);
-  const table = usePinnedHeader();
   const [expanded, expand] = useState(false);
+  const table = usePinnedHeader(expanded);
   const daily = useContext(LocalWeather).forecast?.daily;
   const [selection, select] = useState<Selection | null>(null);
   const trigger = (date: string, id?: string) => (
@@ -297,89 +375,99 @@ export function Compare({
         </button>
       </div>
       <p>
-        High / low in °C · Tap a day for hourly weather and forecast history.
+        {expanded
+          ? "High / low in °C · Tap a forecast for details."
+          : "Consensus low to high · Tap a day for hourly weather."}
       </p>
-      <div className="wt-scroll">
-        <table className="wt-compare" ref={table}>
-          <thead>
-            <tr>
-              <th>Ottawa</th>
-              <th>Consensus & spread</th>
-              {active.map((id) => (
-                <th key={id}>
-                  <Dot id={id} />
-                  {sources[id]}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: 7 }, (_, i) => {
-              const date = shift(today, i),
-                day = comparisonDay(latest, date);
-              return (
-                <tr key={date}>
-                  <th>
-                    <button
-                      aria-haspopup="dialog"
-                      onClick={() => select({ date })}
-                    >
-                      {i === 0 ? "Today" : label(date).split(",")[0]}
-                      <small>{label(date).split(", ")[1]}</small>
-                      <Sky
-                        code={daily?.weather_code[daily.time.indexOf(date)]}
-                      />
-                    </button>
+      {!expanded ? (
+        <Outlook
+          latest={latest}
+          today={today}
+          open={(date) => select({ date })}
+        />
+      ) : (
+        <div className="wt-scroll">
+          <table className="wt-compare" ref={table}>
+            <thead>
+              <tr>
+                <th>Ottawa</th>
+                <th>Consensus & spread</th>
+                {active.map((id) => (
+                  <th key={id}>
+                    <Dot id={id} />
+                    {sources[id]}
                   </th>
-                  <td className="wt-mean">
-                    {trigger(date)}
-                    {Object.keys(day).length ? <Consensus day={day} /> : "—"}
-                  </td>
-                  {active.map((id) => {
-                    const f = latest.days[date]?.[id];
-                    if (!f) return <td key={id}>{trigger(date, id)}—</td>;
-                    const flags = day[id] ? outliers(day, f) : [];
-                    return (
-                      <td key={id}>
-                        {trigger(date, id)}
-                        <strong>
-                          {id === "ec_official" &&
-                          i === 0 &&
-                          f.highC == null &&
-                          finite(f.lowC) ? (
-                            "Tonight: " + fmt(f.lowC)
-                          ) : (
-                            <>
-                              {fmt(f.highC)} <span>/ {fmt(f.lowC)}</span>
-                            </>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: 7 }, (_, i) => {
+                const date = shift(today, i),
+                  day = comparisonDay(latest, date);
+                return (
+                  <tr key={date}>
+                    <th>
+                      <button
+                        aria-haspopup="dialog"
+                        onClick={() => select({ date })}
+                      >
+                        {i === 0 ? "Today" : label(date).split(",")[0]}
+                        <small>{label(date).split(", ")[1]}</small>
+                        <Sky
+                          code={daily?.weather_code[daily.time.indexOf(date)]}
+                        />
+                      </button>
+                    </th>
+                    <td className="wt-mean">
+                      {trigger(date)}
+                      {Object.keys(day).length ? <Consensus day={day} /> : "—"}
+                    </td>
+                    {active.map((id) => {
+                      const f = latest.days[date]?.[id];
+                      if (!f) return <td key={id}>{trigger(date, id)}—</td>;
+                      const flags = day[id] ? outliers(day, f) : [];
+                      return (
+                        <td key={id}>
+                          {trigger(date, id)}
+                          <strong>
+                            {id === "ec_official" &&
+                            i === 0 &&
+                            f.highC == null &&
+                            finite(f.lowC) ? (
+                              "Tonight: " + fmt(f.lowC)
+                            ) : (
+                              <>
+                                {fmt(f.highC)} <span>/ {fmt(f.lowC)}</span>
+                              </>
+                            )}
+                          </strong>
+                          {f.highFromMorningSnapshot && (
+                            <small>High from earlier forecast</small>
                           )}
-                        </strong>
-                        {f.highFromMorningSnapshot && (
-                          <small>High from earlier forecast</small>
-                        )}
-                        {!day[id] && (
-                          <small>
-                            Partial day · excluded
-                            {f.carriedForward ? " · earlier totals" : ""}
-                          </small>
-                        )}
-                        <small>{f.condition}</small>
-                        <Amounts f={f} />
-                        {!!flags.length && (
-                          <em>
-                            <TriangleAlert size={12} /> Outlier ·{" "}
-                            {flags.join(", ")}
-                          </em>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                          {!day[id] && (
+                            <small>
+                              Partial day · excluded
+                              {f.carriedForward ? " · earlier totals" : ""}
+                            </small>
+                          )}
+                          <small>{f.condition}</small>
+                          <Amounts f={f} />
+                          {!!flags.length && (
+                            <em>
+                              <TriangleAlert size={12} /> Outlier ·{" "}
+                              {flags.join(", ")}
+                            </em>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
       {selection && (
         <ForecastDetails
           selection={selection}

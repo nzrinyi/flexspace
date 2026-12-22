@@ -58,6 +58,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification("EWO · Ottawa", {
       body,
       icon: "/ewo-192.png",
+      badge: "/ewo-badge.png",
       tag: "ewo-daily-" + date,
       data: { app: "weather" },
     }),

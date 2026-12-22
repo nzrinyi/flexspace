@@ -33,7 +33,10 @@ try {
   });
   await page.waitForFunction(async () =>
     (await (await navigator.serviceWorker.ready).getNotifications()).some(
-      (n) => n.body === "Feels like -5°C",
+      (n) =>
+        n.body === "Feels like -5°C" &&
+        n.badge.endsWith("/ewo-badge.png") &&
+        n.icon.endsWith("/ewo-192.png"),
     ),
   );
   console.log("desktop worker push received");
