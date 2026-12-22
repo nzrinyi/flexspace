@@ -61,6 +61,9 @@ export default function ForecastTracker({ back }: { back: () => void }) {
   const [decimals, setDecimals] = useState(
     () => localStorage.ewoDecimals === "true",
   );
+  const [showPrecip, setShowPrecip] = useState(
+    () => localStorage.ewoPrecipSummary === "true",
+  );
   const fmt = weatherFormatter(decimals);
   const [now, tick] = useState(Date.now),
     [tab, select] = useState(0),
@@ -249,6 +252,7 @@ export default function ForecastTracker({ back }: { back: () => void }) {
               </div>
             ) : tab === 0 ? (
               <Compare
+                showPrecip={showPrecip}
                 latest={latest}
                 today={today}
                 drift={(d) => {
@@ -315,6 +319,9 @@ export default function ForecastTracker({ back }: { back: () => void }) {
                 const showDecimals = data.has("decimals");
                 localStorage.ewoDecimals = String(showDecimals);
                 setDecimals(showDecimals);
+                const precip = data.has("precipSummary");
+                localStorage.ewoPrecipSummary = String(precip);
+                setShowPrecip(precip);
                 modal.current?.close();
                 if (manual) void refresh();
               }}
@@ -327,6 +334,14 @@ export default function ForecastTracker({ back }: { back: () => void }) {
                   defaultChecked={decimals}
                 />
                 Show decimals
+              </label>
+              <label className="wt-decimals">
+                <input
+                  type="checkbox"
+                  name="precipSummary"
+                  defaultChecked={showPrecip}
+                />
+                Show weekly precipitation summary
               </label>
               {push.controls}
               <details id="ewo-advanced" className="wt-settings-section">

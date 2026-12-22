@@ -354,10 +354,12 @@ function Outlook({
   );
 }
 export function Compare({
+  showPrecip,
   latest,
   today,
   drift,
 }: {
+  showPrecip: boolean;
   latest: Snapshot;
   today: string;
   drift: (date: string) => void;
@@ -437,7 +439,7 @@ export function Compare({
           ? "High / low in °C · Tap a forecast for details."
           : "Tap a day for hourly weather. Horizontal bars show the consensus low to high on one weekly temperature scale."}
       </p>
-      {!expanded && (
+      {showPrecip && !expanded && (
         <PrecipWeek
           today={today}
           fmt={fmt}

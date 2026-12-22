@@ -86,6 +86,16 @@ test("EWO starts with consensus, opens hourly details and moves health into sett
   ).toHaveAttribute("aria-label", "Rain 3 mm");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.getByLabel("Close hourly forecast").click();
+  const chart = page.locator(".wt-precip");
+  await expect(chart).toHaveCount(0);
+  const toggle = page.getByLabel("Show weekly precipitation summary");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await page.getByLabel("EWO settings").click();
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await save.click();
+  await expect(chart).toBeVisible();
+  await page.reload();
   await page.locator(".wt-columns button").first().click();
   await expect(page.locator(".wt-columns button").first()).toContainText("6");
   await expect(page.locator(".wt-hours > div")).toHaveCount(24);
@@ -95,6 +105,10 @@ test("EWO starts with consensus, opens hourly details and moves health into sett
   await expect(page.locator(".wt-week > button")).toHaveCount(7);
   await expect(headers).toHaveCount(0);
   await expect(page.locator(".wt-health")).toBeHidden();
+  await page.getByLabel("EWO settings").click();
+  await toggle.uncheck();
+  await save.click();
+  await expect(chart).toHaveCount(0);
   await page.getByLabel("EWO settings").click();
   await page.getByText("Weather sources", { exact: true }).click();
   await expect(page.locator(".wt-health")).toBeVisible();
