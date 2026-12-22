@@ -656,7 +656,7 @@
 .wt-week {
   border-top: 1px solid var(--line);
 }
-.wt-week button {
+.wt-week > button {
   display: grid;
   grid-template-columns: 15% 12% minmax(0, 1fr) 16px;
   gap: clamp(8px, 2vw, 28px);
@@ -668,10 +668,10 @@
   text-align: left;
   font-size: 16px;
 }
-.wt-week button:first-child {
+.wt-week > button:first-child {
   background: #eff8f4;
 }
-.wt-week button:hover {
+.wt-week > button:hover {
   background: #e5f4f0;
 }
 .wt-dayname small {
@@ -759,7 +759,7 @@
     justify-content: space-between;
     gap: 4px 8px;
   }
-  .wt-week button {
+  .wt-week > button {
     padding: 13px 6px;
     grid-template-columns: 52px 32px minmax(0, 1fr) 14px;
     font-size: 15px;
@@ -775,4 +775,85 @@
     font-size: 12px;
     gap: 3px;
   }
+}
+.wt-precip {
+  background: linear-gradient(130deg, #174957, #163557);
+  color: #fff;
+  padding: 14px 10px 10px;
+  border-radius: 18px;
+  margin: 12px 0 16px;
+}
+.wt-precip .wt-line {
+  padding: 0 6px 10px;
+}
+.wt-precip small {
+  color: #d4edf2;
+  font-size: 12px;
+}
+.wt-columns {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  overflow: hidden;
+  border-radius: 10px;
+  margin-bottom: 6px;
+}
+.wt-columns button {
+  display: grid;
+  gap: 4px;
+  justify-content: stretch;
+  padding: 7px 0 0;
+  background: #ffffff08;
+  border: 0;
+  border-radius: 0;
+  font-size: clamp(11px, 3vw, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.wt-columns button:nth-child(even) {
+  background: #ffffff12;
+}
+.wt-columns button:hover,
+.wt-columns button[aria-expanded="true"] {
+  background: #ffffff2c;
+}
+.wt-depth {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 70px;
+  align-items: stretch;
+  text-align: center;
+  width: 100%;
+  font-size: 12px;
+  line-height: 20px;
+}
+.wt-depth i {
+  background: linear-gradient(#81d5ff, #3388d9);
+  border-radius: 50% 55% 0 0 / 4px 4px 0 0;
+}
+.wt-snow i {
+  background: linear-gradient(white, #b3d6ed);
+}
+.wt-inline {
+  padding: 12px 8px;
+  background: #f7faf9;
+  min-width: 0;
+  scroll-margin: 12px;
+}
+.wt-inline .wt-collapse {
+  float: right;
+}
+.wt-inline h3 {
+  margin: 6px 0;
+}
+.wt-inline .wt-hours {
+  clear: both;
+}
+.wt-inline .wt-depth span {
+  color: #1c5268;
+}
+.wt-inline .wt-depth {
+  border-bottom: 1px solid #abd2e3;
+}
+.wt-week > button[aria-expanded="true"] {
+  background: #e5f4f0;
 }

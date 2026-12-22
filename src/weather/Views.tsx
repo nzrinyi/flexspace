@@ -1,6 +1,7 @@
-import { Sky, Hourly, LocalWeather } from "./Conditions";
+import { Sky, Hourly, LocalWeather, PrecipWeek } from "./Conditions";
 import { comparisonDay, weeklyWatch } from "./watch";
 import {
+  Fragment,
   createContext,
   useContext,
   useState,
@@ -172,7 +173,7 @@ function ForecastDetails({
             <X size={18} />
           </button>
         </div>
-        {!id && <Hourly date={date} fmt={fmt} />}
+
         {f?.condition && <p>{f.condition}</p>}
         {id && !f && <p>This source has no forecast for this date.</p>}
         {f && id && !day[id] && (
@@ -231,14 +232,46 @@ function ForecastDetails({
     </dialog>
   );
 }
+function InlineHours({
+  date,
+  close,
+  details,
+}: {
+  date: string;
+  close: () => void;
+  details: () => void;
+}) {
+  const fmt = useContext(WeatherFormat);
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+  }, [date]);
+  return (
+    <div className="wt-inline" ref={ref}>
+      <button
+        className="wt-collapse"
+        aria-label="Close hourly forecast"
+        onClick={close}
+      >
+        <X size={17} />
+      </button>
+      <Hourly key={date} date={date} fmt={fmt} />
+      <button onClick={details}>Consensus details &amp; forecast drift</button>
+    </div>
+  );
+}
 function Outlook({
   latest,
   today,
   open,
+  active,
+  details,
 }: {
   latest: Snapshot;
   today: string;
   open: (date: string) => void;
+  active?: string;
+  details: (date: string) => void;
 }) {
   const fmt = useContext(WeatherFormat);
   const daily = useContext(LocalWeather).forecast?.daily;
@@ -262,46 +295,59 @@ function Outlook({
       {week.map(({ date, low, high, chance, mm, snow }, i) => {
         const [weekday, short] = label(date).split(", ");
         return (
-          <button key={date} aria-haspopup="dialog" onClick={() => open(date)}>
-            <span className="wt-dayname">
-              {!i ? "Today" : weekday}
-              <small>{!i ? "Hourly" : short}</small>
-            </span>
-            <span>
-              <Sky
-                code={daily?.weather_code[daily.time.indexOf(date)]}
-                size={32}
-              />
-            </span>
-            <span className="wt-daydata">
-              <span className="wt-range">
-                <span aria-label="Low">{fmt(low)}</span>
-                <span className="wt-track">
-                  {finite(low) && finite(high) && (
-                    <i
-                      style={{
-                        left: ((low - min) / range) * 100 + "%",
-                        right: (1 - (high - min) / range) * 100 + "%",
-                      }}
-                    />
+          <Fragment key={date}>
+            <button aria-expanded={active === date} onClick={() => open(date)}>
+              <span className="wt-dayname">
+                {!i ? "Today" : weekday}
+                <small>{!i ? "Hourly" : short}</small>
+              </span>
+              <span>
+                <Sky
+                  code={daily?.weather_code[daily.time.indexOf(date)]}
+                  size={32}
+                />
+              </span>
+              <span className="wt-daydata">
+                <span className="wt-range">
+                  <span aria-label="Low">{fmt(low)}</span>
+                  <span className="wt-track">
+                    {finite(low) && finite(high) && (
+                      <i
+                        style={{
+                          left: ((low - min) / range) * 100 + "%",
+                          right: (1 - (high - min) / range) * 100 + "%",
+                        }}
+                      />
+                    )}
+                  </span>
+                  <b aria-label="High">{fmt(high)}</b>
+                </span>
+                <span className="wt-rain">
+                  <CloudRain size={15} />
+                  {fmt(chance, "%")}
+                  {finite(mm) && mm > 0 && " · " + fmt(mm, " mm total")}
+                  {finite(snow) && snow > 0 && (
+                    <>
+                      <Snowflake size={14} />
+                      {fmt(snow, " cm")}
+                    </>
                   )}
                 </span>
-                <b aria-label="High">{fmt(high)}</b>
               </span>
-              <span className="wt-rain">
-                <CloudRain size={15} />
-                {fmt(chance, "%")}
-                {finite(mm) && mm > 0 && " · " + fmt(mm, " mm")}
-                {finite(snow) && snow > 0 && (
-                  <>
-                    <Snowflake size={14} />
-                    {fmt(snow, " cm")}
-                  </>
-                )}
-              </span>
-            </span>
-            <ChevronRight size={16} />
-          </button>
+              {active === date ? (
+                <ChevronDown size={16} />
+              ) : (
+                <ChevronRight size={16} />
+              )}
+            </button>
+            {active === date && (
+              <InlineHours
+                date={date}
+                close={() => open(date)}
+                details={() => details(date)}
+              />
+            )}
+          </Fragment>
         );
       })}
     </div>
@@ -319,6 +365,12 @@ export function Compare({
   const fmt = useContext(WeatherFormat);
   const [expanded, expand] = useState(false);
   const table = usePinnedHeader(expanded);
+  const [hours, setHours] = useState<{ date: string; row: boolean }>();
+  function toggle(date: string, row = false) {
+    setHours((old) =>
+      old?.date === date && old.row === row ? undefined : { date, row },
+    );
+  }
   const daily = useContext(LocalWeather).forecast?.daily;
   const [selection, select] = useState<Selection | null>(null);
   const trigger = (date: string, id?: string) => (
@@ -370,20 +422,43 @@ export function Compare({
       </aside>
       <div className="wt-line">
         <h2>7-day forecast</h2>
-        <button aria-pressed={expanded} onClick={() => expand(!expanded)}>
+        <button
+          aria-pressed={expanded}
+          onClick={() => {
+            setHours(undefined);
+            expand(!expanded);
+          }}
+        >
           {expanded ? "Consensus only" : "Compare sources"}
         </button>
       </div>
       <p>
         {expanded
           ? "High / low in °C · Tap a forecast for details."
-          : "Consensus low to high · Tap a day for hourly weather."}
+          : "Tap a day for hourly weather. Horizontal bars show the consensus low to high on one weekly temperature scale."}
       </p>
+      {!expanded && (
+        <PrecipWeek
+          today={today}
+          fmt={fmt}
+          active={hours?.row ? undefined : hours?.date}
+          open={toggle}
+        />
+      )}
+      {hours && !hours.row && (
+        <InlineHours
+          date={hours.date}
+          close={() => setHours(undefined)}
+          details={() => select({ date: hours.date })}
+        />
+      )}
       {!expanded ? (
         <Outlook
           latest={latest}
           today={today}
-          open={(date) => select({ date })}
+          active={hours?.row ? hours.date : undefined}
+          open={(date) => toggle(date, true)}
+          details={(date) => select({ date })}
         />
       ) : (
         <div className="wt-scroll">
@@ -408,8 +483,8 @@ export function Compare({
                   <tr key={date}>
                     <th>
                       <button
-                        aria-haspopup="dialog"
-                        onClick={() => select({ date })}
+                        aria-expanded={hours?.date === date}
+                        onClick={() => toggle(date)}
                       >
                         {i === 0 ? "Today" : label(date).split(",")[0]}
                         <small>{label(date).split(", ")[1]}</small>

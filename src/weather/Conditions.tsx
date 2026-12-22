@@ -11,7 +11,7 @@ import {
   CloudSnow,
   CloudDrizzle,
 } from "lucide-react";
-import { weatherFormatter } from "./analysis";
+import { weatherFormatter, shift, label } from "./analysis";
 
 type Hour = {
   time: string;
@@ -19,13 +19,23 @@ type Hour = {
   apparent_temperature: number;
   weather_code: number;
   is_day: number;
+  rain: number;
+  showers: number;
+  snowfall: number;
   precipitation_probability: number;
   uv_index: number;
 };
 type Forecast = {
   current: Hour;
   hourly: { [K in keyof Hour]: Hour[K][] };
-  daily: { time: string[]; weather_code: number[]; uv_index_max: number[] };
+  daily: {
+    rain_sum: number[];
+    showers_sum: number[];
+    snowfall_sum: number[];
+    time: string[];
+    weather_code: number[];
+    uv_index_max: number[];
+  };
 };
 type Conditions = { forecast?: Forecast; aqi?: number; failed?: boolean };
 export const LocalWeather = createContext<Conditions>({});
@@ -52,7 +62,7 @@ export function useConditions(today: string) {
           common +
           ",uv_index&hourly=" +
           common +
-          ",precipitation_probability,uv_index&daily=weather_code,uv_index_max",
+          ",precipitation_probability,uv_index,rain,showers,snowfall&daily=weather_code,uv_index_max,rain_sum,showers_sum,snowfall_sum",
       )
         .then((forecast) => set((old) => ({ ...old, forecast, failed: false })))
         .catch(() => {
@@ -192,6 +202,100 @@ export function Current({
     </div>
   );
 }
+
+function rainfall(rain: number, showers: number) {
+  return rain == null || showers == null ? null : rain + showers;
+}
+function peak(values: (number | null)[]) {
+  return Math.max(1, ...values.map((v) => v ?? 0));
+}
+function Depth({
+  amount,
+  max,
+  fmt,
+  snow = false,
+}: {
+  amount: number | null;
+  max: number;
+  fmt: Format;
+  snow?: boolean;
+}) {
+  const unit = snow ? "cm" : "mm";
+  const text =
+    amount != null && amount > 0 && fmt(amount, "") === fmt(0, "")
+      ? fmt(0, "") === "0"
+        ? "<1"
+        : "<0.1"
+      : fmt(amount, "");
+  return (
+    <span
+      className={"wt-depth" + (snow ? " wt-snow" : "")}
+      aria-label={
+        (snow ? "Snow " : "Rain ") +
+        (amount == null ? "unavailable" : text + " " + unit)
+      }
+    >
+      <span>{text}</span>
+      <i
+        style={{
+          height: amount ? "max(3px," + (amount / max) * 48 + "px)" : 0,
+        }}
+      />
+    </span>
+  );
+}
+export function PrecipWeek({
+  today,
+  fmt,
+  open,
+  active,
+}: {
+  today: string;
+  fmt: Format;
+  open: (date: string) => void;
+  active?: string;
+}) {
+  const daily = useContext(LocalWeather).forecast?.daily;
+  if (!daily) return null;
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = shift(today, i),
+      j = daily.time.indexOf(date);
+    return {
+      date,
+      rain: rainfall(daily.rain_sum[j], daily.showers_sum[j]),
+      snow: daily.snowfall_sum[j],
+    };
+  });
+  const rainMax = peak(days.map((d) => d.rain)),
+    snowMax = peak(days.map((d) => d.snow));
+  const snowy = days.some((d) => d.snow > 0);
+  return (
+    <div className="wt-precip">
+      <div className="wt-line">
+        <b>Rain (mm){snowy ? " · Snow (cm)" : ""}</b>
+        <small>Open-Meteo</small>
+      </div>
+      <div className="wt-columns">
+        {days.map(({ date, rain, snow }, i) => (
+          <button
+            key={date}
+            aria-expanded={active === date}
+            onClick={() => open(date)}
+          >
+            <b>{i ? label(date).split(",")[0] : "Today"}</b>
+            <Depth amount={rain} max={rainMax} fmt={fmt} />
+            {snowy && <Depth amount={snow} max={snowMax} fmt={fmt} snow />}
+          </button>
+        ))}
+      </div>
+      {snowy && (
+        <small>
+          Blue shows rain and white shows snow. Each uses its own scale.
+        </small>
+      )}
+    </div>
+  );
+}
 export function Hourly({ date, fmt }: { date: string; fmt: Format }) {
   const { forecast, failed } = useContext(LocalWeather);
   const strip = useRef<HTMLDivElement>(null);
@@ -213,11 +317,16 @@ export function Hourly({ date, fmt }: { date: string; fmt: Format }) {
   const hours = h.time
     .map((t, i) => ({ t, i }))
     .filter(({ t }) => t.startsWith(date));
+  const rain = hours.map(({ i }) => rainfall(h.rain[i], h.showers[i]));
+  const snow = hours.map(({ i }) => h.snowfall[i]);
+  const snowy = snow.some((v) => v > 0);
+  const rainMax = peak(rain),
+    snowMax = peak(snow);
   return (
     <>
-      <h3>Hourly · Ottawa</h3>
+      <h3>Hourly · {label(date)}</h3>
       <small>
-        Open-Meteo · Feels like and precipitation chance · Peak UV{" "}
+        Open-Meteo · Rain (mm) {snowy && " · Snow (cm)"} · Peak UV{" "}
         {uv(
           forecast.daily.uv_index_max[forecast.daily.time.indexOf(date)],
           fmt,
@@ -229,7 +338,7 @@ export function Hourly({ date, fmt }: { date: string; fmt: Format }) {
         tabIndex={0}
         aria-label="Hourly forecast"
       >
-        {hours.map(({ t, i }) => {
+        {hours.map(({ t, i }, index) => {
           const hour = Number(t.slice(11, 13));
           return (
             <div
@@ -244,6 +353,10 @@ export function Hourly({ date, fmt }: { date: string; fmt: Format }) {
               <small>Feels {fmt(h.apparent_temperature[i])}</small>
               <span>{fmt(h.precipitation_probability[i], "%")}</span>
               <small>UV {fmt(h.uv_index[i], "")}</small>
+              <Depth amount={rain[index]} max={rainMax} fmt={fmt} />
+              {snowy && (
+                <Depth amount={snow[index]} max={snowMax} fmt={fmt} snow />
+              )}
             </div>
           );
         })}

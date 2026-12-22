@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { dateKey } from "../../src/weather/analysis";
+import { dateKey, shift } from "../../src/weather/analysis";
 
 test("EWO starts with consensus, opens hourly details and moves health into settings", async ({
   page,
@@ -34,6 +34,9 @@ test("EWO starts with consensus, opens hourly details and moves health into sett
     apparent_temperature: 1,
     weather_code: 0,
     is_day: 1,
+    rain: 1,
+    showers: 2,
+    snowfall: 0.3,
     precipitation_probability: 30,
     uv_index: 2,
   };
@@ -53,7 +56,14 @@ test("EWO starts with consensus, opens hourly details and moves health into sett
       json: {
         current,
         hourly,
-        daily: { time: [date], weather_code: [0], uv_index_max: [3] },
+        daily: {
+          rain_sum: [4, 0, 5, 20, 0, 1, 0],
+          showers_sum: [2, 0, 0, 0, 0, 0, 0],
+          snowfall_sum: [1, 0, 0, 0, 0, 0.2, 3],
+          time: Array.from({ length: 7 }, (_, i) => shift(date, i)),
+          weather_code: [0],
+          uv_index_max: [3],
+        },
       },
     }),
   );
@@ -63,19 +73,26 @@ test("EWO starts with consensus, opens hourly details and moves health into sett
   const headers = page.locator(".wt-compare thead th");
   await expect(headers).toHaveCount(0);
   await expect(page.locator("header .wt-now")).toHaveCount(1);
-  await expect(page.locator(".wt-week button")).toHaveCount(7);
+  await expect(page.locator(".wt-week > button")).toHaveCount(7);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole("button", { name: /Today/ }).click();
+  await page.locator(".wt-week > button").first().click();
   await expect(page.locator(".wt-hours > div")).toHaveCount(24);
-  await page.getByLabel("Close details").click();
+  await expect(
+    page.locator(".wt-hours > div").first().locator(".wt-depth").first(),
+  ).toHaveAttribute("aria-label", "Rain 3 mm");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await page.getByLabel("Close hourly forecast").click();
+  await page.locator(".wt-columns button").first().click();
+  await expect(page.locator(".wt-columns button").first()).toContainText("6");
+  await expect(page.locator(".wt-hours > div")).toHaveCount(24);
   await page.getByText("Compare sources").click();
   await expect(headers).toHaveCount(3);
   await page.getByText("Consensus only").click();
-  await expect(page.locator(".wt-week button")).toHaveCount(7);
+  await expect(page.locator(".wt-week > button")).toHaveCount(7);
   await expect(headers).toHaveCount(0);
   await expect(page.locator(".wt-health")).toBeHidden();
   await page.getByLabel("EWO settings").click();
