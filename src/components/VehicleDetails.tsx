@@ -124,6 +124,12 @@ export function VehicleDetails({
           {vehicle.year} · {vehicle.bodyStyle}
         </p>
         <h1 id="vehicle-title">{vehicle.name}</h1>
+        {vehicle.year === 2027 && (
+          <p className="muted">
+            Planning model. Prices, equipment and ratings use 2026 estimates.
+            Confirm availability and specs with a Canadian dealer.
+          </p>
+        )}
         <div className="action-row">
           <button aria-pressed={isFavorite} onClick={onToggleFavorite}>
             {isFavorite ? "★" : "☆"} {activeProfile}'s favourite

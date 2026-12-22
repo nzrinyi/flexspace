@@ -323,8 +323,59 @@ test("CarMatch and FlowBudget return controls stay at the top left on small phon
     expect(box!.y).toBeLessThan(48);
     expect(box!.height).toBeGreaterThanOrEqual(44);
     await back.tap();
-    await expect(page.getByText("Choose an app", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Choose an app", { exact: true }),
+    ).toBeVisible();
     if (heading === ".app-header")
       await page.getByRole("button", { name: /FlowBudget/ }).click();
   }
+});
+
+test("comparison columns align and hidden cars stay separate by year", async ({
+  page,
+}) => {
+  await navigate(page, "Compare");
+  const table = page.locator(".comparison-table");
+  await expect(table).toBeVisible();
+  const aligned = () =>
+    table.evaluate((el: HTMLTableElement) => {
+      const head = [...el.tHead!.rows[0].cells].map(
+        (c) => c.getBoundingClientRect().left,
+      );
+      return [...el.tBodies[0].rows].every(
+        (row) =>
+          row.cells.length === head.length &&
+          [...row.cells].every(
+            (cell, i) =>
+              Math.abs(cell.getBoundingClientRect().left - head[i]) < 1,
+          ),
+      );
+    });
+  expect(await aligned()).toBe(true);
+  await page
+    .locator(".comparison-scroll")
+    .evaluate((el) => el.scrollTo(240, 320));
+  expect(await aligned()).toBe(true);
+  await navigate(page, "Browse vehicles");
+  const year = page.getByRole("combobox", { name: "Model year", exact: true });
+  const hide = page.getByRole("button", {
+    name: "Hide 2027 Honda CR-V",
+    exact: true,
+  });
+  await year.selectOption("2027");
+  await hide.click();
+  await expect(hide).toHaveCount(0);
+  await year.selectOption("2026");
+  await expect(
+    page.getByRole("button", { name: "Hide 2026 Honda CR-V" }),
+  ).toBeVisible();
+  await year.selectOption("2027");
+  await page.reload();
+  await expect(year).toHaveValue("2027");
+  await expect(hide).toHaveCount(0);
+  await navigate(page, "Settings");
+  await page.getByLabel(/Show hidden vehicles/).check();
+  await navigate(page, "Browse vehicles");
+  await page.getByRole("button", { name: "Restore 2027 Honda CR-V" }).click();
+  await expect(hide).toBeVisible();
 });

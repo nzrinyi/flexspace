@@ -242,7 +242,13 @@ export function ComparisonTable({
                           if (/^\d+$/.test(raw)) onReorder(+raw, i);
                         }}
                       >
-                        <strong>{v.name}</strong>
+                        <strong>
+                          {v.year === 2026 ? "2026 " : ""}
+                          {v.name}
+                        </strong>
+                        {v.year === 2027 && (
+                          <small>2026 planning baseline</small>
+                        )}
                         <div className="action-row">
                           <button
                             disabled={i === 0}

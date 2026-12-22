@@ -164,7 +164,9 @@ export function resolveFinance(
         ? `${trim.name} · catalogue estimate`
         : selection.source === "custom"
           ? "Custom estimate"
-          : "MSRP estimate",
+          : vehicle.year === 2027
+            ? "2026 price baseline"
+            : "MSRP estimate",
   };
 }
 export function vehicleFinance(

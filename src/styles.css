@@ -473,23 +473,6 @@ a {
   background: #f8faff;
   padding: 10px;
 }
-.comparison-table {
-  display: grid;
-  grid-template-columns: minmax(130px, 0.7fr) repeat(
-      auto-fit,
-      minmax(170px, 1fr)
-    );
-  overflow-x: auto;
-  border: 1px solid #e3e9f8;
-  border-radius: 18px;
-}
-.comparison-table > div {
-  min-width: 150px;
-  border-bottom: 1px solid #e3e9f8;
-  border-right: 1px solid #e3e9f8;
-  padding: 12px;
-  background: #fff;
-}
 .compare-head {
   display: grid;
   gap: 10px;
@@ -2835,3 +2818,19 @@ button {
  .app-header .header-utilities>span {flex-basis:100%}
  .app-header .share-session-button {padding-left:0}
 }
+
+.vehicle-visibility {
+  background:transparent;
+  color:#405371;
+  border:0;
+  border-top:1px solid #e3e9f8;
+  min-height:44px;
+  align-self:end;
+  font:600 14px system-ui;
+  cursor:pointer;
+}
+.vehicle-visibility:hover {background:#eff5ff}
+.vehicle-settings label {display:flex;gap:10px;align-items:center;min-height:44px}
+.vehicle-settings input {width:19px;height:19px}
+.vehicle-settings .action-row {justify-content:space-between;border-top:1px solid #e3e9f8;padding:10px 0}
+.vehicle-settings button {min-height:42px;padding:8px 16px;border-radius:12px;border:1px solid #dce4ef;background:white;color:var(--accent);cursor:pointer}

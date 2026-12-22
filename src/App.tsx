@@ -158,7 +158,8 @@ type AppSection =
   | "calculator"
   | "deals"
   | "diary"
-  | "decision";
+  | "decision"
+  | "settings";
 type WorkspaceApp =
   "CarMatch" | "FlowBudget" | "Outings" | "Weather" | "AppSelection";
 
@@ -170,9 +171,11 @@ const sectionLabels: Record<AppSection, string> = {
   deals: "Deal tracker",
   diary: "Test drive diary",
   decision: "Decision Room",
+  settings: "Settings",
 };
 
 interface Filters {
+  year: string;
   query: string;
   bodyStyle: "All" | BodyStyle;
   drivetrain: "All" | Drivetrain;
@@ -188,6 +191,7 @@ interface Filters {
 }
 
 const defaultFilters: Filters = {
+  year: "All",
   query: "",
   bodyStyle: "All",
   drivetrain: "All",
@@ -248,10 +252,13 @@ function App() {
   );
   const requestedBudget =
     new URLSearchParams(window.location.search).get("app") === "budget";
-  const route = location.pathname.split("/")[1] || new URLSearchParams(location.search).get("app");
+  const route =
+    location.pathname.split("/")[1] ||
+    new URLSearchParams(location.search).get("app");
   const [selection, selectApp] = useState<WorkspaceApp>();
-  const activeWorkspaceApp: WorkspaceApp = selection ?? (
-    route === "weather"
+  const activeWorkspaceApp: WorkspaceApp =
+    selection ??
+    (route === "weather"
       ? "Weather"
       : route === "outings"
         ? "Outings"
@@ -936,9 +943,46 @@ function AuthenticatedSession({
     () => averagePartnerWeights(profilePreferences),
     [profilePreferences],
   );
+  const [hidden, setHidden, hiddenError] = useLocalStorageState<string[]>(
+    "carmatch.hiddenVehicles",
+    [],
+  );
+  const [showHidden, setShowHidden] = useLocalStorageState(
+    "carmatch.showHidden",
+    false,
+  );
+  const visibleQuotes = useMemo(
+    () =>
+      showHidden
+        ? dealQuotes
+        : dealQuotes.filter((q) => !hidden.includes(q.vehicleId)),
+    [showHidden, hidden, dealQuotes],
+  );
+  const visibleDrives = useMemo(
+    () =>
+      showHidden
+        ? testDriveEntries
+        : testDriveEntries.filter((e) => !hidden.includes(e.vehicleId)),
+    [showHidden, hidden, testDriveEntries],
+  );
+  const hiddenModels = CANADIAN_VEHICLES.filter((v) => hidden.includes(v.id));
+  function toggleHidden(id: string) {
+    const restoring = hidden.includes(id);
+    setHidden((ids) =>
+      restoring ? ids.filter((x) => x !== id) : [...ids, id],
+    );
+    if (!restoring && !showHidden) {
+      setSelectedVehicleIds((ids) => ids.filter((x) => x !== id));
+      if (formVehicleId === id) setFormVehicleId(undefined);
+    }
+  }
   const baseScoredVehicles = useMemo(
-    () => scoreVehicles(combinedWeights),
-    [combinedWeights],
+    () =>
+      scoreVehicles(
+        combinedWeights,
+        CANADIAN_VEHICLES.filter((v) => showHidden || !hidden.includes(v.id)),
+      ),
+    [combinedWeights, hidden, showHidden],
   );
   const scoredVehicles = useMemo(
     () =>
@@ -979,8 +1023,11 @@ function AuthenticatedSession({
         vehicle.powertrain === "Plug-in Hybrid" ||
         vehicle.powertrain === "Electric";
       return (
+        (filters.year === "All" || String(vehicle.year) === filters.year) &&
         (!search ||
-          `${vehicle.make} ${vehicle.model}`.toLowerCase().includes(search)) &&
+          `${vehicle.year} ${vehicle.make} ${vehicle.model}`
+            .toLowerCase()
+            .includes(search)) &&
         (filters.bodyStyle === "All" ||
           vehicle.bodyStyle === filters.bodyStyle) &&
         (filters.drivetrain === "All" ||
@@ -1128,15 +1175,23 @@ function AuthenticatedSession({
         </div>
         <div className="header-utilities">
           <span role="status">{writeStatus}</span>
-          <button type="button" className="scratch-open" aria-haspopup="dialog"
+          <button
+            type="button"
+            className="scratch-open"
+            aria-haspopup="dialog"
             disabled={!canReadSharedCollections}
-            onClick={() => openPad(true)}>
+            onClick={() => openPad(true)}
+          >
             <NotebookPen size={17} aria-hidden /> Scratchpad
           </button>
           {padOpen && sessionId && canReadSharedCollections && (
             <Suspense fallback={<small>Opening scratchpad…</small>}>
-              <Scratchpad sessionId={sessionId} uid={activeUser.uid}
-                profile={activeProfile} close={() => openPad(false)} />
+              <Scratchpad
+                sessionId={sessionId}
+                uid={activeUser.uid}
+                profile={activeProfile}
+                close={() => openPad(false)}
+              />
             </Suspense>
           )}
           <button
@@ -1223,7 +1278,56 @@ function AuthenticatedSession({
         >
           Decision Room
         </button>
+        <button
+          className={activeSection === "settings" ? "active" : ""}
+          onClick={() => setActiveSection("settings")}
+        >
+          Settings
+        </button>
       </nav>
+      {hiddenError && <p role="alert">{hiddenError}</p>}
+      {activeSection === "settings" && (
+        <section className="card stack vehicle-settings">
+          <h2>Vehicle visibility</h2>
+          <label>
+            <input
+              type="checkbox"
+              checked={showHidden}
+              onChange={(e) => {
+                setShowHidden(e.target.checked);
+                if (!e.target.checked) {
+                  setSelectedVehicleIds((ids) =>
+                    ids.filter((id) => !hidden.includes(id)),
+                  );
+                  if (formVehicleId && hidden.includes(formVehicleId))
+                    setFormVehicleId(undefined);
+                }
+              }}
+            />
+            Show hidden vehicles ({hiddenModels.length})
+          </label>
+          <p className="muted">
+            Applies to both profiles in this browser. Hiding a model keeps its
+            notes, favourites, quotes and test drives.
+          </p>
+          {hiddenModels.map((v) => (
+            <div className="action-row" key={v.id}>
+              <span>
+                {v.year} {v.make} {v.model}
+              </span>
+              <button onClick={() => toggleHidden(v.id)}>Restore</button>
+            </div>
+          ))}
+        </section>
+      )}
+      {!scoredVehicles.length && activeSection !== "settings" && (
+        <p className="card">
+          All vehicles are hidden.{" "}
+          <button onClick={() => setActiveSection("settings")}>
+            Manage hidden vehicles
+          </button>
+        </p>
+      )}
 
       {sessionStatus.startsWith("error:") && (
         <div className="error-banner" role="alert">
@@ -1296,7 +1400,7 @@ function AuthenticatedSession({
             (v) => !readinessByVehicle[v.id]?.blocked,
           )}
           notes={vehicleNotes}
-          quotes={dealQuotes}
+          quotes={visibleQuotes}
           readinessByVehicle={readinessByVehicle}
           favoritesByProfile={favoritesByProfile}
           budgetLimit={filters.maxMonthlyPayment}
@@ -1308,8 +1412,8 @@ function AuthenticatedSession({
             vehicles={scoredVehicles}
             notes={vehicleNotes}
             favorites={favoritesByProfile}
-            entries={testDriveEntries}
-            quotes={dealQuotes}
+            entries={visibleDrives}
+            quotes={visibleQuotes}
             onOpen={openVehicleProfile}
             onReview={openVehicleReview}
             onNavigate={setActiveSection}
@@ -1325,7 +1429,7 @@ function AuthenticatedSession({
               />
               <Dashboard
                 scoredVehicles={filteredVehicles}
-                quotes={dealQuotes}
+                quotes={visibleQuotes}
                 readinessByVehicle={readinessByVehicle}
                 combinedWeights={combinedWeights}
                 loading={!sessionId || preferencesLoading}
@@ -1343,6 +1447,8 @@ function AuthenticatedSession({
       )}
       {activeSection === "browse" && (
         <VehicleBrowser
+          hidden={hidden}
+          onVisibility={toggleHidden}
           onReviewVehicle={openVehicleReview}
           filters={filters}
           onFiltersChange={setFilters}
@@ -1350,7 +1456,7 @@ function AuthenticatedSession({
           onMustHavesChange={setMustHaves}
           vehicles={filteredVehicles}
           readinessByVehicle={readinessByVehicle}
-          quotes={dealQuotes}
+          quotes={visibleQuotes}
           activeProfile={activeProfile}
           favorites={favoritesByProfile[activeProfile]}
           selectedVehicleIds={selectedVehicleIds}
@@ -1365,8 +1471,8 @@ function AuthenticatedSession({
           vehicles={selectedVehicles}
           favoritesByProfile={favoritesByProfile}
           notes={vehicleNotes}
-          quotes={dealQuotes}
-          entries={testDriveEntries}
+          quotes={visibleQuotes}
+          entries={visibleDrives}
           onStageChange={(vehicleId, stage) => {
             void saveVehicleNote(vehicleId, { stage }).catch((error) =>
               setWriteError(String(error)),
@@ -1381,11 +1487,11 @@ function AuthenticatedSession({
           }}
         />
       )}
-      {activeSection === "calculator" && (
+      {activeSection === "calculator" && selectedVehicle && (
         <EnhancedPaymentCalculator
           vehicle={selectedVehicle}
           vehicles={scoredVehicles}
-          quotes={dealQuotes}
+          quotes={visibleQuotes}
           settings={financeSettings}
           onSettingsChange={setFinanceSettings}
           selection={
@@ -1405,20 +1511,20 @@ function AuthenticatedSession({
           }
         />
       )}
-      {activeSection === "deals" && (
+      {activeSection === "deals" && scoredVehicles.length > 0 && (
         <DealTracker
           initialVehicleId={formVehicleId}
           vehicles={scoredVehicles}
-          quotes={dealQuotes}
+          quotes={visibleQuotes}
           settings={financeSettings}
           onSaveQuote={saveDealQuote}
         />
       )}
-      {activeSection === "diary" && (
+      {activeSection === "diary" && scoredVehicles.length > 0 && (
         <EnhancedTestDriveDiary
           initialVehicleId={formVehicleId}
           vehicles={scoredVehicles}
-          entries={testDriveEntries}
+          entries={visibleDrives}
           activeProfile={activeProfile}
           onSaveEntry={saveDiaryEntry}
         />
@@ -1928,6 +2034,8 @@ function PriorityComparison({
 }
 
 function VehicleBrowser({
+  hidden,
+  onVisibility,
   filters,
   onFiltersChange,
   mustHaves,
@@ -1944,6 +2052,8 @@ function VehicleBrowser({
   onSelectVehicle,
   onReviewVehicle,
 }: {
+  hidden: string[];
+  onVisibility: (id: string) => void;
   filters: Filters;
   onFiltersChange: (filters: Filters) => void;
   mustHaves: MustHaveSettings;
@@ -1961,6 +2071,7 @@ function VehicleBrowser({
   onReviewVehicle: (vehicleId: string, profile: ProfileName) => void;
 }) {
   const activeFilterCount = [
+    filters.year !== "All",
     filters.query.length > 0,
     filters.maxPrice !== defaultFilters.maxPrice,
     filters.bodyStyle !== "All",
@@ -1991,6 +2102,19 @@ function VehicleBrowser({
           placeholder="Search make or model"
         />
       </label>
+      <SelectControl
+        label="Model year"
+        value={filters.year}
+        options={["All", "2027", "2026"]}
+        onChange={(year) => onFiltersChange({ ...filters, year })}
+      />
+      {filters.year !== "2026" && (
+        <small className="muted">
+          2027 planning models use 2026 estimates for prices, scores and
+          specifications. Confirm Canadian availability and use a dealer quote
+          for exact pricing.
+        </small>
+      )}
       <SavedFilterPresets
         onApply={(patch) => onFiltersChange({ ...filters, ...patch })}
       />
@@ -2171,6 +2295,8 @@ function VehicleBrowser({
       <div className="vehicle-cards">
         {vehicles.map((vehicle) => (
           <VehicleCard
+            hidden={hidden.includes(vehicle.id)}
+            onVisibility={() => onVisibility(vehicle.id)}
             key={vehicle.id}
             vehicle={vehicle}
             readiness={readinessByVehicle[vehicle.id]}
@@ -2252,6 +2378,8 @@ function PillToggle({
 }
 
 function VehicleCard({
+  hidden,
+  onVisibility,
   vehicle,
   readiness,
   actualPrice,
@@ -2265,6 +2393,8 @@ function VehicleCard({
   onSelect,
   onReview,
 }: {
+  hidden: boolean;
+  onVisibility: () => void;
   vehicle: ScoredVehicle;
   readiness?: VehicleReadiness;
   actualPrice: number;
@@ -2299,6 +2429,7 @@ function VehicleCard({
       <button className="vehicle-card-main" onClick={onSelect}>
         <VehicleImage vehicle={vehicle} />
         <strong>{vehicle.name}</strong>
+        {vehicle.year === 2026 && <small>2026</small>}
         <span>
           {actualPriceLabel} ${actualPrice.toLocaleString("en-CA")} •{" "}
           {vehicle.drivetrain} • {vehicle.powertrain}
@@ -2315,6 +2446,13 @@ function VehicleCard({
             {readiness.status} • {readiness.score}%
           </span>
         )}
+      </button>
+      <button
+        className="vehicle-visibility"
+        onClick={onVisibility}
+        aria-label={`${hidden ? "Restore" : "Hide"} ${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+      >
+        {hidden ? "Restore vehicle" : "Hide vehicle"}
       </button>
       {reviewProfile && (
         <button

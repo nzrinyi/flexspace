@@ -3,7 +3,7 @@ import type { VehicleReference } from './types';
 const commonsPhoto = (fileName: string) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(fileName)}?width=1200`;
 const commonsCredit = (fileName: string) => `Wikimedia Commons photo: ${fileName}`;
 
-export const VEHICLES: VehicleReference[] = [
+const models2026: VehicleReference[] = [
   {
     id: 'crv', make: 'Honda', model: 'CR-V', name: 'Honda CR-V', year: 2026, bodyStyle: 'Compact SUV', msrp: 36975,
     drivetrain: 'AWD', powertrain: 'Hybrid', seats: 5, cargoLitres: 1028, fuelEfficiency: 'from 6.4 L/100km hybrid', towingKg: 680,
@@ -234,3 +234,36 @@ export const VEHICLES: VehicleReference[] = [
     ],
   },
 ];
+
+// Retain the original IDs for all existing notes, favourites, quotes and drives.
+// Only carry forward a planning baseline. Do not advertise prior-year trims.
+const models2027 = models2026
+  .filter(({ id }) => id !== 'escape')
+  .map((base): VehicleReference => {
+    const model: VehicleReference = {
+      ...base,
+      id: base.id + '-2027',
+      year: 2027,
+      name: '2027 ' + base.name,
+      manufacturerUrl: base.manufacturerUrl.includes('2026')
+        ? new URL(base.manufacturerUrl).origin
+        : base.manufacturerUrl,
+      trimOptions: undefined,
+      lastVerified: undefined,
+      tradeoffs: ['2026 baseline. Confirm 2027 Canadian pricing and equipment.'],
+    };
+    if (base.id === 'telluride') {
+      model.fuelEfficiency = '2.5 L turbo four-cylinder · hybrid also offered';
+      model.highlights = ['Redesigned three-row SUV', 'Turbo and turbo-hybrid powertrains'];
+      model.manufacturerUrl = 'https://www.kia.ca/en/vehicles/telluride/2027';
+    }
+    if (base.id === 'rogue') {
+      model.powertrain = 'Hybrid';
+      model.fuelEfficiency = 'e-POWER series hybrid';
+      model.highlights = ['Electric motor drive', 'Gas engine generates electricity without a plug'];
+      model.hasCvt = false;
+    }
+    return model;
+  });
+
+export const VEHICLES = [...models2026, ...models2027];
