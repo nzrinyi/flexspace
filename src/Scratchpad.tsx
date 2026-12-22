@@ -36,7 +36,32 @@ export default function Scratchpad({
   useEffect(() => {
     const modal = dialog.current!;
     modal.showModal();
-    return () => modal.close();
+    // Mobile keyboards can shrink and pan the visual viewport without
+    // changing the layout viewport or the CSS viewport units.
+    const viewport = window.visualViewport;
+    let frame = 0;
+    function fit() {
+      const height = viewport?.height ?? window.innerHeight;
+      modal.style.setProperty("--pad-height", height + "px");
+      modal.style.setProperty("--pad-top", (viewport?.offsetTop ?? 0) + "px");
+      modal.classList.toggle("cm-pad-compact", height < 460);
+      if (editor.current?.hasFocus()) editor.current.scrollSelectionIntoView();
+    }
+    function scheduleFit() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    }
+    fit();
+    viewport?.addEventListener("resize", scheduleFit);
+    viewport?.addEventListener("scroll", scheduleFit);
+    window.addEventListener("resize", scheduleFit);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport?.removeEventListener("resize", scheduleFit);
+      viewport?.removeEventListener("scroll", scheduleFit);
+      window.removeEventListener("resize", scheduleFit);
+      modal.close();
+    };
   }, []);
   useEffect(() => {
     const container = host.current!;
@@ -172,7 +197,10 @@ export default function Scratchpad({
       clearTimeout(timer);
       // Keep the other device up to date even during continuous typing.
       batchStart ||= Date.now();
-      timer = window.setTimeout(flush, Math.min(450, batchStart + 2000 - Date.now()));
+      timer = window.setTimeout(
+        flush,
+        Math.min(450, batchStart + 2000 - Date.now()),
+      );
     });
     const stop = onSnapshot(
       ref,

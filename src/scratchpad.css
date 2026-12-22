@@ -1,7 +1,14 @@
 .cm-pad {
   width: min(750px, 96vw);
   max-width: none;
-  height: min(670px, 92dvh);
+  --pad-size: min(670px, 92dvh, var(--pad-height, 100dvh));
+  position: fixed;
+  margin-block: 0;
+  top: calc(
+    var(--pad-top, 0px) + (var(--pad-height, 100dvh) - var(--pad-size)) / 2
+  );
+  bottom: auto;
+  height: var(--pad-size);
   max-height: none;
   border: 0;
   padding: 0;
@@ -130,4 +137,33 @@
   .cm-pad-foot small {
     font-size: 12px;
   }
+}
+
+.cm-pad-compact {
+  --pad-size: var(--pad-height);
+  width: 100%;
+  border-radius: 0;
+}
+.cm-pad-compact .cm-pad-heading {
+  display: none;
+}
+.cm-pad-compact .cm-pad-foot {
+  padding: 4px 8px;
+}
+.cm-pad-compact .ql-toolbar.ql-snow {
+  flex: none;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  padding: 2px 6px;
+}
+.cm-pad-compact .ql-toolbar.ql-snow .ql-formats {
+  display: contents;
+}
+.cm-pad-compact .ql-toolbar.ql-snow button {
+  flex: 0 0 40px;
+  height: 40px;
+}
+.cm-pad-compact .ql-editor {
+  padding-block: 10px;
 }
