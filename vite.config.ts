@@ -15,9 +15,10 @@ export default defineConfig({
         const assets = readdirSync(join(out, "assets")).filter(
           (name) =>
             /\.(css|js)$/.test(name) &&
-            !/^(FlowBudget|Scratchpad|CarMatch|Niro)-/.test(name),
+            !/^(FlowBudget|Scratchpad|CarMatch)-/.test(name),
         );
         const files = [
+          "/niro.webmanifest", "/niro.svg", "/niro-180.png", "/niro-192.png", "/niro-512.png",
           "/ewo.webmanifest",
           "/ewo.svg",
           "/ewo-180.png",

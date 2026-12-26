@@ -1,0 +1,113 @@
+"""Read Kia Canada's cached telemetry or submit an explicitly requested action."""
+import argparse
+import json
+import logging
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+
+import firebase_admin
+from firebase_admin import credentials, firestore
+from hyundai_kia_connect_api.VehicleManager import VehicleManager
+from hyundai_kia_connect_api.ApiImpl import ClimateRequestOptions
+from hyundai_kia_connect_api.const import ORDER_STATUS
+
+ACTIONS = ("force", "climate", "lock", "unlock", "charge_start", "charge_stop")
+FIELDS = ("ev_battery_percentage", "ev_driving_range", "ev_battery_is_charging",
+          "ev_battery_is_plugged_in", "ev_target_range_charge_AC", "car_battery_percentage",
+          "is_locked", "air_control_is_on", "odometer", "last_updated_at")
+
+
+class SetupError(Exception):
+    pass
+
+
+def diagnostic(stage, error):
+    detail = str(error) if isinstance(error, SetupError) else type(error).__name__
+    return f"{stage}: {detail}"
+
+
+def database():
+    firebase_admin.initialize_app(credentials.Certificate(json.loads(os.environ["FIREBASE_SERVICE_ACCOUNT"])))
+    return firestore.client()
+
+
+def connect():
+    # Library diagnostics may include raw provider responses.
+    logging.getLogger("hyundai_kia_connect_api").setLevel(logging.CRITICAL)
+    manager = VehicleManager(region=2, brand=1, username=os.environ["KIA_USERNAME"],
+                             password=os.environ["KIA_PASSWORD"], pin=os.environ["KIA_PIN"])
+    # The pinned Canada adapter otherwise calls its remote find-my-car service
+    # as a side effect of a cached update. This dashboard never needs location.
+    manager.api.get_location = lambda token, vehicle: {}
+    manager.check_and_refresh_token()
+    vin = os.environ.get("KIA_VIN", "").strip().upper()
+    matches = [v for v in manager.vehicles.values() if vin and (getattr(v, "VIN", "") or "").upper() == vin]
+    if len(matches) != 1:
+        raise SetupError("Check KIA_VIN and the vehicles enrolled in Kia Connect Canada.")
+    return manager, matches[0]
+
+
+def sync(db, manager, vehicle, mode):
+    manager.update_all_vehicles_with_cached_state()
+    values = {key: getattr(vehicle, key, None) for key in FIELDS}
+    if all(values[key] is None for key in ("ev_battery_percentage", "ev_driving_range", "odometer")):
+        raise SetupError("Kia returned no usable cached telemetry.")
+    if values["ev_target_range_charge_AC"] is None:
+        values["ev_target_range_charge_AC"] = getattr(vehicle, "ev_charge_limits_ac", None)
+    for key in ("ev_driving_range", "odometer"):
+        if values[key] is not None and getattr(vehicle, key + "_unit", "") in ("mi", "mile", "miles"):
+            values[key] = round(values[key] * 1.609344, 1)
+    now = datetime.now(timezone.utc)
+    values.update(polled_at=now, poll_mode=mode, last_error=None)
+    batch = db.batch()
+    batch.set(db.document("ev/latest"), values)
+    batch.set(db.collection("ev_history").document(), {
+        key: values[key] for key in ("polled_at", "last_updated_at", "ev_battery_percentage", "ev_driving_range")
+    } | {"expires_at": now + timedelta(days=30)})
+    batch.commit()
+
+
+def act(manager, vehicle, mode, temp):
+    if mode == "force":
+        manager.force_refresh_vehicle_state(vehicle.id)
+        return
+    elif mode == "climate":
+        if temp not in (20, 21, 22):
+            raise SetupError("Climate temperature must be 20–22 °C.")
+        receipt = manager.start_climate(vehicle.id, ClimateRequestOptions(set_temp=temp, climate=True, duration=10))
+    else:
+        method = {"lock": manager.lock, "unlock": manager.unlock, "charge_start": manager.start_charge,
+                  "charge_stop": manager.stop_charge}[mode]
+        receipt = method(vehicle.id)
+    if not receipt or manager.check_action_status(vehicle.id, receipt, synchronous=True, timeout=60) != ORDER_STATUS.SUCCESS:
+        raise SetupError("Kia did not confirm completion. Verify vehicle state before retrying.")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("cached", *ACTIONS), default="cached")
+    parser.add_argument("--climate-temp", type=int, choices=(20, 21, 22), default=21)
+    args = parser.parse_args()
+    db = None
+    stage = "Firebase initialization"
+    try:
+        db = database()
+        stage = "Kia login and vehicle selection"
+        manager, vehicle = connect()
+        if args.mode != "cached":
+            stage = "Vehicle request " + args.mode
+            act(manager, vehicle, args.mode, args.climate_temp)
+        stage = "Cached telemetry sync"
+        sync(db, manager, vehicle, "force" if args.mode == "force" else "cached")
+    except Exception as error:
+        message = diagnostic(stage, error)
+        print(message, file=sys.stderr)
+        if db:
+            db.document("ev/latest").set({"last_error": message}, merge=True)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -155,3 +155,26 @@ test("CarMatch partners can share their board and outsiders cannot read or overw
   await assertFails(setDoc(doc(context("visitor"), path), payload));
   await assertFails(setDoc(emily, { ...payload, profile: "Other" }));
 });
+
+test("vehicle data and command creation require a verified allowlisted Google account", async () => {
+  const email = "owner@example.test";
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), "ev_config/access"), { emails: [email] });
+  });
+  const google = (address: string, verified = true) => env.authenticatedContext(address, {
+    email: address, email_verified: verified, firebase: { sign_in_provider: "google.com" },
+  }).firestore();
+  const owner = google(email);
+  const command = { action: "lock", status: "pending", temperature: 21, created_at: serverTimestamp(), requested_by: email };
+  await getDoc(doc(owner, "ev/latest"));
+  await setDoc(doc(owner, "ev_commands/valid"), command);
+  for (const db of [env.unauthenticatedContext().firestore(), google("other@example.test"), google(email, false)]) {
+    await assertFails(getDoc(doc(db, "ev/latest")));
+    await assertFails(getDocs(collection(db, "ev_history")));
+    await assertFails(setDoc(doc(db, "ev_commands/invalid"), command));
+  }
+  await assertFails(setDoc(doc(owner, "ev/latest"), { is_locked: true }));
+  await assertFails(setDoc(doc(owner, "ev_config/access"), { emails: [email] }));
+  await assertFails(updateDoc(doc(owner, "ev_commands/valid"), { status: "completed" }));
+  await assertFails(setDoc(doc(owner, "ev_commands/spoof"), { ...command, requested_by: "other@example.test" }));
+});

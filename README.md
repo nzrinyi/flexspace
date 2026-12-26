@@ -79,7 +79,7 @@ If Anonymous Auth is not enabled, the deployed app will show `auth/configuration
 
 ## GitHub deployment
 
-GitHub Actions deploys pushes to main to the live Firebase Hosting site using `.github/workflows/deploy.yml`. Add these repository secrets before relying on automatic deployment:
+GitHub Actions deploys pushes to main to the live Firebase Hosting site using `.github/workflows/deploy-firebase.yml`. Add these repository secrets before relying on automatic deployment:
 
 - `FIREBASE_SERVICE_ACCOUNT` contains the full JSON service account key for Hosting, rules and schedule sync. See Little Outings below.
 
@@ -217,3 +217,34 @@ Use **Test notification** to check local display permission. Save with daily not
 The EWO daily notifications workflow initializes VAPID credentials once using the existing Admin service account. Manual dispatch initializes and checks the live Open-Meteo feed without sending. Keep ewo_private and ewo_delivery server-only. The browser reads the public key from ewo_config/push. Firebase anonymous authentication associates each browser with its own ewo_devices document.
 
 Scheduled runs check twice hourly and can wait up to three hours for an upcoming reminder, rechecking the Ottawa clock while waiting. GitHub Actions is best effort. Late runs can catch up for two hours. The sender records a daily claim before delivery and expires queued messages after one hour. Delivery still depends on the browser, network, OS permissions and Focus settings. The forecast uses current conditions and full-day precipitation totals, which include snow as liquid equivalent.
+
+## Niro EV setup from a browser
+
+The Niro dashboard uses Kia Connect Canada through the unofficial Python adapter. Vehicle equipment, enrollment, account challenges and changes at Kia can affect availability. You can deploy the app before delivery and enable polling once the Wave appears in your Kia account.
+
+1. In [Firebase Console](https://console.firebase.google.com/), open the existing **flexspace-1** project. For a fresh installation, create a project, register a Web app, enable Hosting, and change the project ID, verification URL and web config in the deploy workflow and src/firebase.ts. In Authentication → Sign-in method enable Google and choose a support email. Add your Hosting domain in Authentication → Settings → Authorized domains.
+2. In Firestore Database create the default database in production mode if needed. Create collection **ev_config**, document **access**, with an **emails** array of strings. Enter each permitted Google account email exactly as Firebase Auth reports it. Only console administrators can edit this list. The Niro app shows Access denied until an account is included.
+3. In Firebase project settings → Service accounts generate a private JSON key for the deployment account if the existing secret is unavailable. In GitHub → Settings → Secrets and variables → Actions, save the complete JSON as **FIREBASE_SERVICE_ACCOUNT**. The deploy identity needs Hosting Admin, Firebase Rules Admin and permission to access project metadata. The poller needs Cloud Datastore User. For separate least-privilege identities, put a dedicated Datastore User credential in **EV_FIREBASE_SERVICE_ACCOUNT**. The workflow prefers it for vehicle jobs. Keep the key out of the repository.
+4. In GitHub add repository secrets **KIA_USERNAME**, **KIA_PASSWORD**, **KIA_PIN** (preserve leading zeros) and **KIA_VIN** for the enrolled Niro. Matching the VIN protects other cars on a shared account. Use GitHub’s secret fields directly. Interactive MFA challenges require attention in Kia Connect; unattended login support depends on Kia.
+5. A push to main runs **Deploy to Firebase Hosting**, tests rules in the emulator, merges the managed rules into the active ruleset and publishes the app shell. Check the workflow result before signing in. For history expiry, in Google Cloud Console → Firestore → Time-to-live add a policy for collection group **ev_history**, timestamp field **expires_at** (30-day retention; TTL deletes may incur charges).
+6. With the car enrolled, open GitHub → Actions → **Niro EV telemetry** → Run workflow → **cached** on main. Verify ev/latest has a polled_at and a vehicle reading, and ev_history contains a sample. Sign in at **/?app=niro** and compare SoC and the vehicle timestamp against Kia Connect. Check access with a second, unlisted account. Install via the browser’s Install app or iOS Share → Add to Home Screen.
+7. In GitHub Actions repository **Variables** set **EV_POLL_ENABLED** to **true** to start half-hourly cached polling. GitHub schedules can be delayed. Remove the variable to pause. Scheduled runs never dispatch commands. A recent poll can legitimately return an older vehicle timestamp.
+8. To use a control, confirm it in the dashboard and run the workflow with **process_queue** within 15 minutes. Or select an explicit operation directly in Run workflow. Climate uses 20–22 °C for ten minutes. Force refresh wakes the selected vehicle. A queue worker claims each document transactionally and checks expiry and the current allowlist before sending. If a runner stops after claiming, the command stays processing to prevent accidental replay. Verify the car in Kia Connect before issuing a new request. Queued commands are never processed by the cron. Test cached reads first, then an attended Lock with the keys in hand.
+
+### Optional instant commands with Python Cloud Functions
+
+The default deployment uses GitHub Actions. To enable instant commands in a separate Functions deployment, use a second-generation Firestore document-created trigger on ev_commands/{id}, bind Kia credentials and VIN from Secret Manager, and initialize firebase-admin with the runtime service account. Use the same claim, act and sync functions as the Action. The handler outline is:
+
+```python
+@firestore_fn.on_document_created(document="ev_commands/{id}", secrets=KIA_SECRETS)
+def on_vehicle_command(event):
+    db = firestore.client()
+    ref = event.data.reference
+    data = claim(db.transaction(), ref, db)
+    if data:
+        # Connect, execute once, record completed/failed and sync cached telemetry
+        # with the same exception handling as process_commands.py.
+        ...
+```
+
+This is a deployment stub. Configure billing, secrets and a Datastore User runtime identity before enabling it. Share the transactional claim across workers and never replay a processing command on trigger redelivery.

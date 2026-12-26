@@ -1,0 +1,48 @@
+name: Niro EV telemetry
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Vehicle operation
+        type: choice
+        options: [cached, force, process_queue, climate, lock, unlock, charge_start, charge_stop]
+        default: cached
+      climate_temp:
+        description: Climate temperature (°C)
+        type: choice
+        options: ['20', '21', '22']
+        default: '21'
+permissions:
+  contents: read
+concurrency:
+  group: niro-vehicle
+  cancel-in-progress: false
+jobs:
+  poll:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.EV_POLL_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run vehicle operation
+        env:
+          MODE: ${{ github.event_name == 'schedule' && 'cached' || inputs.mode }}
+          TEMP: ${{ inputs.climate_temp || '21' }}
+          KIA_USERNAME: ${{ secrets.KIA_USERNAME }}
+          KIA_PASSWORD: ${{ secrets.KIA_PASSWORD }}
+          KIA_PIN: ${{ secrets.KIA_PIN }}
+          KIA_VIN: ${{ secrets.KIA_VIN }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.EV_FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [[ "$MODE" == process_queue ]]; then
+            python process_commands.py
+          else
+            python poll_niro.py --mode "$MODE" --climate-temp "$TEMP"
+          fi

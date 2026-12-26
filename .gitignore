@@ -12,3 +12,8 @@ playwright-report/
 firestore-debug.log
 ui-debug.log
 firebase-debug.log
+
+__pycache__/
+.venv/
+*-firebase-adminsdk-*.json
+service-account*.json

@@ -29,9 +29,9 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
   const navigation =
     req.mode === "navigate" &&
-    (/^\/(weather|outings)\/?$/.test(url.pathname) ||
+    (/^\/(weather|outings|niro)\/?$/.test(url.pathname) ||
       (url.pathname === "/" &&
-        ["outings", "weather"].includes(url.searchParams.get("app"))));
+        ["outings", "weather", "niro"].includes(url.searchParams.get("app"))));
   if (!navigation && !files.includes(url.pathname)) return;
   event.respondWith(
     (async () => {
