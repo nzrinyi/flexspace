@@ -14,6 +14,7 @@ import {
   collection,
   updateDoc,
   serverTimestamp,
+  Timestamp,
 } from "firebase/firestore";
 let env: RulesTestEnvironment;
 function context(uid: string) {
@@ -165,7 +166,7 @@ test("vehicle data and command creation require a verified allowlisted Google ac
     email: address, email_verified: verified, firebase: { sign_in_provider: "google.com" },
   }).firestore();
   const owner = google(email);
-  const command = { action: "lock", status: "pending", temperature: 21, created_at: serverTimestamp(), requested_by: email };
+  const command = { action: "lock", status: "pending", temperature: 21, expires_at: Timestamp.fromMillis(Date.now()+900000), created_at: serverTimestamp(), requested_by: email };
   await getDoc(doc(owner, "ev/latest"));
   await setDoc(doc(owner, "ev_commands/valid"), command);
   for (const db of [env.unauthenticatedContext().firestore(), google("other@example.test"), google(email, false)]) {

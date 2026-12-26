@@ -1,0 +1,43 @@
+"""Exercise the cached-only path without connecting to Firebase or a car."""
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+import poll_niro as poll
+
+
+class NiroTests(unittest.TestCase):
+    def test_cached_run_selects_only_configured_vehicle_and_never_wakes_it(self):
+        vehicle = SimpleNamespace(id="niro", VIN="MATCH", enabled=True,
+                                  ev_battery_percentage=0, ev_driving_range=100,
+                                  ev_driving_range_unit="mi", ev_charge_limits_ac=80)
+        other = SimpleNamespace(id="other", VIN="OTHER", enabled=True)
+        manager = Mock(vehicles={"niro": vehicle, "other": other})
+        db = Mock()
+        with patch.dict("os.environ", KIA_USERNAME="test", KIA_PASSWORD="test", KIA_PIN="0000", KIA_VIN="MATCH"), \
+                patch.object(poll, "VehicleManager", return_value=manager), \
+                patch.object(poll, "database", return_value=db), patch("sys.argv", ["poll_niro.py"]):
+            self.assertEqual(poll.main(), 0)
+        manager.check_and_refresh_token.assert_called_once()
+        manager.update_all_vehicles_with_cached_state.assert_called_once()
+        manager.force_refresh_vehicle_state.assert_not_called()
+        self.assertFalse(other.enabled)
+        snapshot = db.batch.return_value.set.call_args_list[0].args[1]
+        self.assertEqual(snapshot["ev_driving_range"], 160.9)
+        self.assertEqual(snapshot["ev_battery_percentage"], 0)
+        self.assertEqual(snapshot["ev_target_range_charge_AC"], 80)
+        self.assertIsNone(snapshot["is_locked"])
+        db.batch.return_value.commit.assert_called_once()
+
+    def test_unconfirmed_action_is_not_reported_as_success(self):
+        manager = Mock()
+        manager.check_action_status.return_value = poll.ORDER_STATUS.FAILED
+        with self.assertRaises(poll.SetupError):
+            poll.act(manager, SimpleNamespace(id="niro"), "lock", 21)
+        manager.lock.assert_called_once_with("niro")
+
+    def test_empty_response_preserves_previous_snapshot(self):
+        db = Mock()
+        with self.assertRaises(poll.SetupError):
+            poll.sync(db, Mock(), SimpleNamespace(), "cached")
+        db.batch.assert_not_called()

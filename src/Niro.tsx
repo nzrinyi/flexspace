@@ -37,7 +37,8 @@ function Vehicle({email}:{email:string}) {
   const [now,setNow] = useState(Date.now);
   useEffect(()=>{
     const timer = setInterval(()=>setNow(Date.now()),30000);
-    const stop = onSnapshot(doc(db,"ev/latest"), snapshot=>{
+    const stop = onSnapshot(doc(db,"ev/latest"), {includeMetadataChanges:true}, snapshot=>{
+      if (snapshot.metadata.fromCache) return;
       setError(""); setState(snapshot.data() ?? {});
     },err=>{setState(null);setError(err.code==="permission-denied" ? "Access denied. This Google account isn’t on the vehicle access list." : "Vehicle data unavailable. Check your connection.")});
     return ()=>{stop();clearInterval(timer)};
@@ -90,7 +91,7 @@ function Controls({email}:{email:string}) {
     const warning=action==="force"?"This wakes the vehicle and uses its 12V battery. ":"";
     if (!confirm(warning+"Queue "+labels[action]+(action==="climate"?" at "+temp+" °C":"")+"?")) return;
     setBusy(true);setError("");
-    try {await addDoc(collection(db,"ev_commands"),{action,temperature:temp,requested_by:email,status:"pending",created_at:serverTimestamp()});}
+    try {await addDoc(collection(db,"ev_commands"),{action,temperature:temp,requested_by:email,status:"pending",expires_at:Timestamp.fromMillis(Date.now()+15*60000),created_at:serverTimestamp()});}
     catch {setError("Command could not be queued. Check access and connectivity.")}
     finally {setBusy(false)}
   }

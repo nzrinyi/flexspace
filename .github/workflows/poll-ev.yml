@@ -31,6 +31,8 @@ jobs:
           python-version: '3.11'
           cache: pip
       - run: pip install -r requirements.txt
+      - name: Verify cached polling and command handling
+        run: python -m unittest discover -s tests -p 'test_niro.py'
       - name: Run vehicle operation
         env:
           MODE: ${{ github.event_name == 'schedule' && 'cached' || inputs.mode }}

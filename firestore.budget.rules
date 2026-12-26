@@ -70,8 +70,11 @@
     match /ev_commands/{id} {
       allow read: if evOwner();
       allow create: if evOwner()
-        && request.resource.data.keys().hasOnly(['action','temperature','status','created_at','requested_by'])
+        && request.resource.data.keys().hasOnly(['action','temperature','status','created_at','expires_at','requested_by'])
         && request.resource.data.action in ['force','climate','lock','unlock','charge_start','charge_stop']
+        && request.resource.data.expires_at is timestamp
+        && request.resource.data.expires_at > request.time
+        && request.resource.data.expires_at <= request.time + duration.value(16, 'm')
         && request.resource.data.temperature in [20,21,22]
         && request.resource.data.status == 'pending'
         && request.resource.data.created_at == request.time

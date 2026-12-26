@@ -45,6 +45,9 @@ def connect():
     matches = [v for v in manager.vehicles.values() if vin and (getattr(v, "VIN", "") or "").upper() == vin]
     if len(matches) != 1:
         raise SetupError("Check KIA_VIN and the vehicles enrolled in Kia Connect Canada.")
+    for vehicle in manager.vehicles.values():
+        if vehicle.id != matches[0].id:
+            vehicle.enabled = False
     return manager, matches[0]
 
 

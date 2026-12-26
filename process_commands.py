@@ -12,9 +12,11 @@ def claim(transaction, ref, db):
     if not data or data.get("status") != "pending":
         return
     owners = db.document("ev_config/access").get(transaction=transaction).to_dict() or {}
+    now = datetime.now(timezone.utc)
     valid = (data.get("requested_by") in owners.get("emails", []) and data.get("action") in ACTIONS
              and data.get("temperature") in (20, 21, 22) and isinstance(data.get("created_at"), datetime)
-             and timedelta(0) <= datetime.now(timezone.utc) - data["created_at"] <= timedelta(minutes=15))
+             and isinstance(data.get("expires_at"), datetime) and now <= data["expires_at"]
+             and timedelta(0) <= now - data["created_at"] <= timedelta(minutes=15))
     if not valid:
         transaction.update(ref, {"status": "failed", "completed_at": firestore.SERVER_TIMESTAMP,
                                  "message": "Expired or unauthorized request."})
