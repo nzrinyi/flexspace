@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
   await page.route("https://**/*", (route) => route.abort());
   await page.goto("/");
+  await page.getByText("App archive", {exact:true}).click();
+  await page.getByRole("button", {name:/CarMatch/}).click();
   await expect(
     page.getByRole("heading", { name: "Find a car you both feel good about." }),
   ).toBeVisible();
@@ -371,6 +373,8 @@ test("comparison columns align and hidden cars stay separate by year", async ({
   ).toBeVisible();
   await year.selectOption("2027");
   await page.reload();
+  await page.getByText("App archive", {exact:true}).click();
+  await page.getByRole("button", {name:/CarMatch/}).click();
   await expect(year).toHaveValue("2027");
   await expect(hide).toHaveCount(0);
   await navigate(page, "Settings");

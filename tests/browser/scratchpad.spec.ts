@@ -14,6 +14,8 @@ test("partners share formatted notes, recover a failed save and keep edits acros
   test.setTimeout(90000);
   await context.route("https://**/*", (r) => r.abort());
   await page.goto("/?session=board&cloudTest=1&testUser=nick");
+  await page.getByText("App archive", {exact:true}).click();
+  await page.getByRole("button", {name:/CarMatch/}).click();
   await page.getByRole("button", { name: "Nick", exact: true }).click();
   const first = await open(page);
   await first.pressSequentially("Compare cargo space");
@@ -23,6 +25,8 @@ test("partners share formatted notes, recover a failed save and keep edits acros
   await expect(page.getByRole("dialog")).toContainText("Saved · Nick");
   const second = await context.newPage();
   await second.goto("/?session=board&cloudTest=1&testUser=emily");
+  await second.getByText("App archive", {exact:true}).click();
+  await second.getByRole("button", {name:/CarMatch/}).click();
   await second.getByRole("button", { name: "Emily", exact: true }).click();
   const other = await open(second);
   await expect(other.locator("strong")).toHaveText("Compare cargo space");
@@ -58,6 +62,8 @@ test("scratchpad follows keyboard resize and viewport pan while editing", async 
   test.skip(!isMobile);
   await page.route("https://**/*", (r) => r.abort());
   await page.goto("/?session=keys&cloudTest=1");
+  await page.getByText("App archive", {exact:true}).click();
+  await page.getByRole("button", {name:/CarMatch/}).click();
   const notes = await open(page);
   const dialog = page.getByRole("dialog");
   const initial = await dialog.boundingBox();
