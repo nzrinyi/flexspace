@@ -6,7 +6,7 @@ import os
 import sys
 import re
 import time
-from hyundai_kia_connect_api.const import OTP_NOTIFY_TYPE
+from hyundai_kia_connect_api.const import OTP_NOTIFY_TYPE, ENGINE_TYPES
 from hyundai_kia_connect_api.exceptions import AuthenticationOTPRequired
 from datetime import datetime, timedelta, timezone
 
@@ -75,7 +75,15 @@ def normalize_vin(value):
     return clean if re.fullmatch(r"[A-HJ-NPR-Z0-9]{17}", clean) else None
 
 
-def connect(db, channel=None):
+def matches_cached_niro(vehicle, vin):
+    suffix = (getattr(vehicle, "VIN", None) or "").strip().upper()
+    return (len(suffix) == 4 and vin.endswith(suffix)
+            and getattr(vehicle, "year", None) == 2026
+            and "NIRO" in str(getattr(vehicle, "model", "")).upper()
+            and getattr(vehicle, "engine_type", None) == ENGINE_TYPES.EV)
+
+
+def connect(db, channel=None, *, cached_only=False):
     # Library diagnostics may include raw provider responses.
     logging.getLogger("hyundai_kia_connect_api").setLevel(logging.CRITICAL)
     manager = VehicleManager(region=2, brand=1, username=os.environ["KIA_USERNAME"],
@@ -91,6 +99,10 @@ def connect(db, channel=None):
     if not vin:
         raise SetupError("KIA_VIN is missing or has an invalid VIN format.")
     matches = [v for v in vehicles if normalize_vin(getattr(v, "VIN", None)) == vin]
+    # Kia Canada can supply just the last four characters. Restrict this
+    # fallback to passive reads with a single independently matching EV.
+    if not matches and cached_only and len(vehicles) == 1 and matches_cached_niro(vehicles[0], vin):
+        matches = vehicles
     if not matches:
         if any(not normalize_vin(getattr(v, "VIN", None)) for v in vehicles):
             raise SetupError("Kia returned incomplete or masked VIN data. No exact match.")
@@ -150,7 +162,7 @@ def main():
         db = database()
         stage = "Kia login and vehicle selection"
         channel = args.mode.removeprefix("verify_") if args.mode.startswith("verify_") else None
-        manager, vehicle = connect(db, channel)
+        manager, vehicle = connect(db, channel, cached_only=args.mode not in ACTIONS)
         if args.mode in ACTIONS:
             stage = "Vehicle request " + args.mode
             act(manager, vehicle, args.mode, args.climate_temp)

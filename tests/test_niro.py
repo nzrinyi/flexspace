@@ -62,3 +62,10 @@ class NiroTests(unittest.TestCase):
         self.assertEqual(poll.normalize_vin("test-123 4567890123"), "TEST1234567890123")
         self.assertIsNone(poll.normalize_vin("TEST****567890123"))
         self.assertIsNone(poll.normalize_vin(None))
+
+    def test_truncated_canadian_vin_requires_matching_niro_ev(self):
+        v = SimpleNamespace(VIN="0123", year=2026, model="Niro", engine_type=poll.ENGINE_TYPES.EV)
+        self.assertTrue(poll.matches_cached_niro(v, "TEST1234567890123"))
+        self.assertFalse(poll.matches_cached_niro(v, "TEST1234567890124"))
+        v.year = 2025
+        self.assertFalse(poll.matches_cached_niro(v, "TEST1234567890123"))
