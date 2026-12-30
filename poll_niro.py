@@ -175,11 +175,24 @@ def sync(db, manager, vehicle, mode):
             snapshot[key] = former[key]
             retained[key] = former.get("retained", {}).get(key) or former.get("last_updated_at") or former.get("polled_at")
     snapshot["retained"] = retained
+    tracked = ("last_updated_at", "ev_battery_percentage", "ev_driving_range",
+               "odometer", "car_battery_percentage", "ev_battery_is_charging")
+    reading = {key: values[key] for key in tracked}
+    previous = former.get("history_reading")
+    snapshot["history_reading"] = reading
+    old_km = former.get("odometer")
+    new_km = values["odometer"]
+    if isinstance(old_km, (int, float)) and isinstance(new_km, (int, float)) and new_km > old_km:
+        snapshot["drive_delta"] = round(new_km - old_km, 2)
+        snapshot["drive_at"] = values["last_updated_at"] or now
+    else:
+        for key in ("drive_delta", "drive_at"):
+            if isinstance(former, dict) and key in former:
+                snapshot[key] = former[key]
     batch.set(latest, snapshot)
-    batch.set(db.collection("ev_history").document(), {
-        key: values[key] for key in ("polled_at", "last_updated_at", "ev_battery_percentage", "ev_driving_range",
-                                   "odometer", "car_battery_percentage", "ev_battery_is_charging")
-    } | {"expires_at": now + timedelta(days=30)})
+    if reading != previous:
+        batch.set(db.collection("ev_history").document(),
+                  reading | {"polled_at": now, "expires_at": now + timedelta(days=30)})
     batch.commit()
 
 

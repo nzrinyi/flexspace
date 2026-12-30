@@ -1,3 +1,4 @@
+import {NiroCharging} from "./NiroCharging";
 import {
   BatteryCharging,
   Plug,
@@ -65,6 +66,27 @@ const quantity = (v: unknown, unit: string) =>
     : "Unavailable";
 const flag = (v: unknown, yes: string, no: string) =>
   v == null ? "Unavailable" : v ? yes : no;
+function ottawa(t?:Timestamp){
+ return t?.toDate().toLocaleString("en-CA",{timeZone:"America/Toronto",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) ?? "—";
+}
+
+function lastCharge(rows:DocumentData[]){
+ let active=false, summary="", first:number|null=null, began:Timestamp|undefined, latest:number|null=null;
+ for(const row of rows){
+  const charging=row.ev_battery_is_charging;
+  if(charging==null)continue;
+  const soc=row.ev_battery_percentage;
+  const at=row.last_updated_at ?? row.polled_at;
+  if(charging && !active){first=null;latest=null;began=at;}
+  if(charging || active){
+   if(typeof soc==="number"){first ??= soc;latest=soc;}
+   summary=(charging?"Charging":"Last observed charge")+" · "+(first==null?"Charge level unavailable":first+"% → "+latest+"%")+" · approx. "+ottawa(began)+" – "+ottawa(at);
+  }
+  active=Boolean(charging);
+ }
+ return summary;
+}
+
 function age(value: Timestamp | undefined, now: number) {
   if (!value) return "Awaiting first reading";
   const minutes = Math.max(0, Math.floor((now - value.toMillis()) / 60000));
@@ -147,6 +169,8 @@ function Vehicle({ email }: { email: string }) {
   const icons = [Plug, Zap, Battery, Lock, Wind, Gauge];
   return (
     <>
+      <p>Car reported {ottawa(state.last_updated_at)} · Checked {ottawa(state.polled_at)}</p>
+      {state.drive_delta>0 && <p><Route/> {quantity(state.drive_delta," km")} between odometer readings · {ottawa(state.drive_at)}</p>}
       <section className="niro-power">
         <small>
           <BatteryCharging /> Traction battery
@@ -163,10 +187,7 @@ function Vehicle({ email }: { email: string }) {
           <Route /> {quantity(state.ev_driving_range, " km")} estimated range
         </strong>
       </section>
-      <p>
-        Last synced {age(state.polled_at, now)} · Vehicle reading{" "}
-        {age(state.last_updated_at, now)}
-      </p>
+
       {Object.keys(state.retained ?? {}).length > 0 && <p role="status">
         Kia supplied a partial update. Last known readings: {Object.entries({
           ev_battery_percentage:"battery", ev_driving_range:"range", ev_battery_is_charging:"charging",
@@ -206,7 +227,8 @@ function Vehicle({ email }: { email: string }) {
         })}
       </div>
       <Details state={state} />
-      <Controls email={email} enabled={state.full_vin === true} />
+      <NiroCharging charge={charge ?? null}/>
+      {state.full_vin ? <Controls email={email} enabled/> : <details><summary><Car/> Remote controls</summary><p>Kia supplies a partial VIN for this car. Use Kia Connect for doors, climate, and charging.</p><a href="https://kiaconnect.ca/" target="_blank" rel="noreferrer">Open Kia Connect ↗</a></details>}
       <History now={now} />
       <Trips trips={state.trips ?? []} />
     </>
@@ -355,6 +377,7 @@ function History({ now }: { now: number }) {
   );
   const end = Math.max(now, rows[rows.length - 1]?.polled_at.toMillis() ?? 0);
   const start = end - days * 86400000;
+  const session = lastCharge(rows);
   const period = rows.filter((r) => r.polled_at.toMillis() >= start);
   const samples = period.filter((r) => Number.isFinite(r[field]));
   const values = samples.map((r) => r[field]);
@@ -400,6 +423,7 @@ function History({ now }: { now: number }) {
           </button>
         ))}
       </div>
+      {session && <p><Plug/> {session}</p>}
       {error || samples.length < 2 ? (
         <p>{error || "Your trend will appear after two readings."}</p>
       ) : (
@@ -409,7 +433,7 @@ function History({ now }: { now: number }) {
             {quantity(delta, unit === "%" ? " pts" : unit)}
           </h3>
           <small>
-            {samples.length} polls · Low {quantity(low, unit)} · High{" "}
+            {samples.length} readings · Low {quantity(low, unit)} · High{" "}
             {quantity(high, unit)}
           </small>
           <figure>
