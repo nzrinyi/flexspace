@@ -35,7 +35,7 @@ def process(db):
             continue
         try:
             if session is None:
-                session = connect()
+                session = connect(db)
             act(*session, data["action"], data["temperature"])
             status, message = "completed", "Request submitted to Kia. Verify the resulting vehicle state."
         except Exception as error:

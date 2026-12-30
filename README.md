@@ -248,3 +248,7 @@ def on_vehicle_command(event):
 ```
 
 This is a deployment stub. Configure billing, secrets and a Datastore User runtime identity before enabling it. Share the transactional claim across workers and never replay a processing command on trigger redelivery.
+
+### Kia Canada verification
+
+If cached login requires verification, open Firestore → Data and GitHub Actions → Niro EV telemetry in separate tabs. Run verify_email or verify_sms manually on main. When ev_private/verification shows waiting, add a string field named code with Kia’s one-time code within four minutes. Keep leading zeros. Only enter it in Firebase Console. The job clears the code before validation, deletes the temporary document on exit and saves the recognized device ID in ev_private/device. If the job is forcibly cancelled, delete the verification document manually. Successful verification also runs a cached sync. Scheduled jobs never send codes.

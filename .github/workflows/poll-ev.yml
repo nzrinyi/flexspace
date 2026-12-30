@@ -7,7 +7,7 @@ on:
       mode:
         description: Vehicle operation
         type: choice
-        options: [cached, force, process_queue, climate, lock, unlock, charge_start, charge_stop]
+        options: [cached, verify_email, verify_sms, force, process_queue, climate, lock, unlock, charge_start, charge_stop]
         default: cached
       climate_temp:
         description: Climate temperature (°C)

@@ -41,3 +41,19 @@ class NiroTests(unittest.TestCase):
         with self.assertRaises(poll.SetupError):
             poll.sync(db, Mock(), SimpleNamespace(), "cached")
         db.batch.assert_not_called()
+
+    def test_otp_is_manual_and_consumed_before_sync(self):
+        db, manager = Mock(), Mock()
+        manager.check_and_refresh_token.side_effect = poll.AuthenticationOTPRequired("challenge")
+        manager.token.device_id = "device"
+        inbox = db.document.return_value
+        inbox.get.return_value.to_dict.return_value = {"code": "012345"}
+        with self.assertRaises(poll.SetupError):
+            poll.authenticate(manager, db)
+        manager.send_otp.assert_not_called()
+        with patch("builtins.print"):
+            poll.authenticate(manager, db, "email")
+        manager.send_otp.assert_called_once_with(poll.OTP_NOTIFY_TYPE.EMAIL)
+        manager.verify_otp_and_complete_login.assert_called_once_with("012345")
+        inbox.delete.assert_called_once()
+        inbox.set.assert_called_with({"device_id": "device"})

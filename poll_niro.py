@@ -4,6 +4,9 @@ import json
 import logging
 import os
 import sys
+import time
+from hyundai_kia_connect_api.const import OTP_NOTIFY_TYPE
+from hyundai_kia_connect_api.exceptions import AuthenticationOTPRequired
 from datetime import datetime, timedelta, timezone
 
 import firebase_admin
@@ -32,7 +35,41 @@ def database():
     return firestore.client()
 
 
-def connect():
+def authenticate(manager, db, channel=None):
+    device = db.document("ev_private/device")
+    saved = device.get().to_dict() or {}
+    if isinstance(saved.get("device_id"), str):
+        # Canada's pinned adapter generates a new device ID on each hosted runner.
+        manager.api._device_id = saved["device_id"]
+    try:
+        manager.check_and_refresh_token()
+    except AuthenticationOTPRequired:
+        if not channel:
+            raise SetupError("Run verify_email or verify_sms in Niro EV telemetry.") from None
+        inbox = db.document("ev_private/verification")
+        inbox.set({"status": "requesting"})
+        try:
+            manager.send_otp(OTP_NOTIFY_TYPE[channel.upper()])
+            inbox.update({"status": "waiting"})
+            print("::notice::Kia accepted the code request. Add code as a string in ev_private/verification.", flush=True)
+            deadline = time.monotonic() + 240
+            while time.monotonic() < deadline:
+                code = (inbox.get().to_dict() or {}).get("code")
+                if isinstance(code, str) and code.strip():
+                    inbox.set({"status": "checking"})
+                    manager.verify_otp_and_complete_login(code.strip())
+                    break
+                time.sleep(4)
+            else:
+                raise SetupError("Verification timed out. Run verification again.")
+        finally:
+            inbox.delete()
+    device_id = getattr(manager.token, "device_id", None)
+    if isinstance(device_id, str) and device_id:
+        device.set({"device_id": device_id})
+
+
+def connect(db, channel=None):
     # Library diagnostics may include raw provider responses.
     logging.getLogger("hyundai_kia_connect_api").setLevel(logging.CRITICAL)
     manager = VehicleManager(region=2, brand=1, username=os.environ["KIA_USERNAME"],
@@ -40,7 +77,7 @@ def connect():
     # The pinned Canada adapter otherwise calls its remote find-my-car service
     # as a side effect of a cached update. This dashboard never needs location.
     manager.api.get_location = lambda token, vehicle: {}
-    manager.check_and_refresh_token()
+    authenticate(manager, db, channel)
     vin = os.environ.get("KIA_VIN", "").strip().upper()
     matches = [v for v in manager.vehicles.values() if vin and (getattr(v, "VIN", "") or "").upper() == vin]
     if len(matches) != 1:
@@ -89,7 +126,7 @@ def act(manager, vehicle, mode, temp):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("cached", *ACTIONS), default="cached")
+    parser.add_argument("--mode", choices=("cached", "verify_email", "verify_sms", *ACTIONS), default="cached")
     parser.add_argument("--climate-temp", type=int, choices=(20, 21, 22), default=21)
     args = parser.parse_args()
     db = None
@@ -97,8 +134,9 @@ def main():
     try:
         db = database()
         stage = "Kia login and vehicle selection"
-        manager, vehicle = connect()
-        if args.mode != "cached":
+        channel = args.mode.removeprefix("verify_") if args.mode.startswith("verify_") else None
+        manager, vehicle = connect(db, channel)
+        if args.mode in ACTIONS:
             stage = "Vehicle request " + args.mode
             act(manager, vehicle, args.mode, args.climate_temp)
         stage = "Cached telemetry sync"
