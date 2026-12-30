@@ -14,7 +14,7 @@ class NiroTests(unittest.TestCase):
         other = SimpleNamespace(id="other", VIN="OTHER", enabled=True)
         manager = Mock(vehicles={"niro": vehicle, "other": other})
         db = Mock()
-        with patch.dict("os.environ", KIA_USERNAME="test", KIA_PASSWORD="test", KIA_PIN="0000", KIA_VIN="TEST1234567890123"), \
+        with patch.dict("os.environ", GITHUB_OUTPUT="", KIA_USERNAME="test", KIA_PASSWORD="test", KIA_PIN="0000", KIA_VIN="TEST1234567890123"), \
                 patch.object(poll, "VehicleManager", return_value=manager), \
                 patch.object(poll, "database", return_value=db), patch("sys.argv", ["poll_niro.py"]):
             self.assertEqual(poll.main(), 0)

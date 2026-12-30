@@ -22,7 +22,8 @@ export function NiroCharging({
     [goal, setGoal] = useState<string | null>(null),
     [selection, setSelection] = useState<string | null>(null),
     [rate, setRate] = useState(".54"),
-    [sort, setSort] = useState("Cost");
+    [sort, setSort] = useState("Cost"),
+    [method, setMethod] = useState("All");
   const start = manual ?? String(charge ?? ""),
     end = goal ?? String(target),
     station = selection ?? preferred;
@@ -31,7 +32,11 @@ export function NiroCharging({
   );
   const all = home ? [...stations, home] : stations;
   const results = all
-    .filter((s) => station === "All stations" || s.name === station)
+    .filter(
+      (s) =>
+        (station === "All stations" || s.name === station) &&
+        (method === "All" || s.method === method),
+    )
     .map((s) => {
       const source = s === stations[2] ? { ...s, rate: +rate } : s;
       return { source, e: estimate(source, +start, +end, 64.8) };
@@ -84,11 +89,28 @@ export function NiroCharging({
               Location
               <select
                 value={station}
-                onChange={(e) => setSelection(e.target.value)}
+                onChange={(e) => {
+                  setSelection(e.target.value);
+                  setMethod("All");
+                }}
               >
                 {["All stations", ...all.map((s) => s.name)].map((n) => (
                   <option key={n}>{n}</option>
                 ))}
+              </select>
+            </label>
+            <label>
+              Charging method
+              <select
+                value={method}
+                onChange={(e) => {
+                  setMethod(e.target.value);
+                  setSelection("All stations");
+                }}
+              >
+                <option>All</option>
+                <option>AC</option>
+                <option>DC</option>
               </select>
             </label>
             <label>

@@ -276,6 +276,16 @@ def main():
         if db:
             db.document("ev/latest").set({"last_error": message, "last_attempt_at": firestore.SERVER_TIMESTAMP}, merge=True)
         return 1
+    output = os.getenv("GITHUB_OUTPUT")
+    if output and args.mode == "cached":
+        # No Node dependency installation on ordinary polls without subscribers.
+        try:
+            enabled = next(iter(db.collection("ev_devices").limit(1).stream()), None) is not None
+            with open(output, "a", encoding="utf-8") as handle:
+                print("notify=" + str(enabled).lower(), file=handle)
+        except Exception as error:
+            print("::error::" + diagnostic("Vehicle notification subscription check", error), file=sys.stderr)
+            return 1
     return 0
 
 

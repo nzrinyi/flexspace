@@ -112,6 +112,11 @@ export function Records({
         <p role="status">Loading readings…</p>
       ) : !points.length ? (
         <p>No timestamped {label.toLowerCase()} readings in this period.</p>
+      ) : trips && points.length < 2 ? (
+        <p>
+          One odometer reading in this period. Distance will appear after a
+          second reading.
+        </p>
       ) : trips ? (
         <>
           <h3>

@@ -73,7 +73,7 @@ const quantity = (v: unknown, unit: string) =>
     ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) + unit
     : "Unavailable";
 const flag = (v: unknown, yes: string, no: string) =>
-  v === true ? yes : v === false ? no : "Unavailable";
+  v === true || v === 1 ? yes : v === false || v === 0 ? no : "Unavailable";
 function ottawa(t?: Timestamp) {
   return (
     t?.toDate().toLocaleString("en-CA", {
@@ -441,7 +441,15 @@ function Vehicle({
       clearInterval(timer);
     };
   }, []);
-  if (!state) return <p role="status">{error || "Checking vehicle access…"}</p>;
+  if (!state)
+    return (
+      <p role="status">
+        {error ||
+          (navigator.onLine
+            ? "Checking vehicle access…"
+            : "Offline. Open this vehicle online once to save a reading.")}
+      </p>
+    );
   const charge =
     typeof state.ev_battery_percentage === "number" &&
     state.ev_battery_percentage >= 0 &&
