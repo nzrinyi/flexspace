@@ -1,4 +1,6 @@
 """Read Kia Canada's cached telemetry or submit an explicitly requested action."""
+import math
+import hashlib
 import argparse
 import json
 import logging
@@ -142,31 +144,69 @@ def trip_summary(vehicle):
                 continue
         if "distance" in trip and getattr(row, "distance_unit", "") in ("mi", "mile", "miles"):
             trip["distance"] *= 1.609344
-        trips.append(trip)
+        if "distance" in trip and getattr(row,"distance_unit",None) not in ("mi","mile","miles","km"):
+            del trip["distance"]
+        trips.append({k:v for k,v in trip.items() if not isinstance(v,float) or math.isfinite(v) and v>=0})
     return sorted(trips, key=lambda trip: trip["start"], reverse=True)[:100]
+
+
+def boolean_reading(value):
+    if type(value) is bool:
+        return value
+    if type(value) is int and value in (0, 1):
+        return bool(value)
+    return None
 
 
 def sync(db, manager, vehicle, mode):
     manager.update_all_vehicles_with_cached_state()
     values = {key: getattr(vehicle, key, None) for key in FIELDS}
-    if all(values[key] is None for key in ("ev_battery_percentage", "ev_driving_range", "odometer")):
-        raise SetupError("Kia returned no usable cached telemetry.")
     if values["ev_target_range_charge_AC"] is None:
         values["ev_target_range_charge_AC"] = getattr(vehicle, "ev_charge_limits_ac", None)
-    for key in ("ev_driving_range", "odometer"):
-        if values[key] is not None and getattr(vehicle, key + "_unit", "") in ("mi", "mile", "miles"):
-            values[key] = round(values[key] * 1.609344, 1)
     now = datetime.now(timezone.utc)
+    for key in ("ev_battery_percentage", "ev_target_range_charge_AC", "car_battery_percentage",
+                "ev_driving_range", "odometer"):
+        value = values[key]
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            values[key] = None
+        elif key in ("ev_driving_range", "odometer"):
+            unit = getattr(vehicle, key + "_unit", None)
+            if unit in ("mi", "mile", "miles"):
+                values[key] = round(value * 1.609344, 1)
+            elif unit != "km":
+                values[key] = None
+        elif value > 100:
+            values[key] = None
+    for key in ("is_locked","air_control_is_on","ev_battery_is_plugged_in","ev_battery_is_charging"):
+        values[key] = boolean_reading(values[key])
+    source_time = values["last_updated_at"]
+    if not isinstance(source_time, datetime) or source_time.tzinfo is None or source_time > now + timedelta(minutes=1):
+        values["last_updated_at"] = None
+    if all(values[key] is None for key in ("ev_battery_percentage", "ev_driving_range", "odometer")):
+        raise SetupError("Kia returned no usable cached telemetry.")
     for key in DETAILS:
         value = getattr(vehicle, key, None)
-        if isinstance(value, (bool, int, float)):
-            values[key] = value
+        if key in ("ev_charge_limits_dc", "ev_estimated_current_charge_duration"):
+            if type(value) in (float, int) and math.isfinite(value) and value >= 0:
+                if key != "ev_charge_limits_dc" or value <= 100:
+                    values[key] = value
+        else:
+            if key == "tire_pressure_all_warning_is_on":
+                # The Canadian adapter calls bool(None), losing missing-state information.
+                raw = getattr(vehicle, "data", None) or {}
+                lamps = (raw.get("status") or {}).get("tirePressureLamp") or {}
+                value = lamps.get("tirePressureLampAll")
+            values[key] = boolean_reading(value)
     values["trips"] = trip_summary(vehicle)
     values["full_vin"] = bool(normalize_vin(getattr(vehicle, "VIN", None)))
-    values.update(polled_at=now, poll_mode=mode, last_error=None)
+    values.update(stored_at=firestore.SERVER_TIMESTAMP, last_attempt_at=now, source="kia_connect_ca", polled_at=now, poll_mode=mode, last_error=None)
     batch = db.batch()
     latest = db.document("ev/latest")
     former = latest.get().to_dict() or {}
+    previous_time = former.get("last_updated_at")
+    if isinstance(previous_time, datetime) and values["last_updated_at"] and values["last_updated_at"] < previous_time:
+        latest.set({"last_attempt_at": now, "last_error": "Kia returned an older vehicle report."}, merge=True)
+        return
     snapshot = values.copy()
     retained = {}
     for key in ("ev_battery_percentage", "ev_driving_range", "ev_battery_is_charging",
@@ -191,7 +231,8 @@ def sync(db, manager, vehicle, mode):
                 snapshot[key] = former[key]
     batch.set(latest, snapshot)
     if reading != previous:
-        batch.set(db.collection("ev_history").document(),
+        identity = hashlib.sha256(json.dumps(reading, sort_keys=True, default=str).encode()).hexdigest()
+        batch.set(db.collection("ev_history").document(identity),
                   reading | {"polled_at": now, "expires_at": now + timedelta(days=30)})
     batch.commit()
 
@@ -233,7 +274,7 @@ def main():
         message = diagnostic(stage, error)
         print("::error::" + message, file=sys.stderr)
         if db:
-            db.document("ev/latest").set({"last_error": message}, merge=True)
+            db.document("ev/latest").set({"last_error": message, "last_attempt_at": firestore.SERVER_TIMESTAMP}, merge=True)
         return 1
     return 0
 

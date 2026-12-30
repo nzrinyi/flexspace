@@ -53,7 +53,8 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  const { body, date } = event.data.json();
+  const { body, date, app } = event.data.json();
+  if(app==="niro"){event.waitUntil(self.registration.showNotification("Flex Space · Niro EV",{body,icon:"/niro-192.png",tag:"niro-"+date,data:{app}}));return;}
   event.waitUntil(
     self.registration.showNotification("EWO · Ottawa", {
       body,
@@ -66,6 +67,7 @@ self.addEventListener("push", (event) => {
 });
 
 self.addEventListener("notificationclick", (event) => {
+  if(event.notification.data?.app==="niro"){event.notification.close();event.waitUntil(self.clients.openWindow("/niro/"));return;}
   if (event.notification.data?.app !== "weather") return;
   event.notification.close();
   event.waitUntil(

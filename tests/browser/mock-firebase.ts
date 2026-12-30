@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-export const app = {},
+export const app = {options:{projectId:"demo-flexspace"}},
   db = {},
   auth = {};
 export const analyticsPromise = Promise.resolve(null);
@@ -169,3 +169,15 @@ export async function getDocs(ref: any) {
 export const getDocFromServer = getDoc;
 export const limit = () => null;
 export const getAuth = () => ({currentUser:user, authStateReady: async () => {}});
+export const addDoc=async (ref:any,data:any)=>{const target=doc(ref);await setDoc(target,data);return target};
+export const where=()=>null;
+export const getFirestore=()=>db;
+export class GoogleAuthProvider {}
+export const signInWithPopup=async()=>({user});
+export const signOut=async()=>{};
+export class Timestamp {
+ constructor(public ms:number){}
+ static fromMillis(ms:number){return new Timestamp(ms)}
+ toMillis(){return this.ms}
+ toDate(){return new Date(this.ms)}
+}

@@ -484,3 +484,108 @@ body:has(.niro[data-theme="Dark"]) {
     gap: 6px;
   }
 }
+.niro-meter:after {
+  left: var(--target, 80%);
+}
+.niro {
+  font-variant-numeric: tabular-nums;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.niro summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 650;
+}
+.niro :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.niro .niro-calc {
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+  padding: 12px;
+}
+.niro .niro-calc article {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+}
+.niro article[data-warning="true"] {
+  border-inline-start: 4px solid #c27c11;
+}
+.niro-settings {
+  max-height: 85dvh;
+  overflow: auto;
+}
+.niro-settings form {
+  display: grid;
+  gap: 8px;
+}
+.niro-settings select,
+.niro-settings input {
+  max-width: 100%;
+}
+.niro .niro-navigation button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--panel);
+  font-weight: 700;
+}
+.niro-swatches button {
+  font-size: 12px;
+  padding: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .niro * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.niro-settings input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.niro-settings label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+}
+.niro-swatches button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.niro-swatches i {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+.niro-swatches [aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.niro .niro-power {
+  display: grid;
+  gap: 8px;
+}
+.niro .niro-power h2,
+.niro .niro-power p {
+  margin: 0;
+}
+.niro .niro-power h2 {
+  font-size: clamp(44px, 10vw, 60px);
+  line-height: 1.05;
+}
+.niro-settings details {
+  border-top: 1px solid var(--edge);
+  margin-top: 12px;
+}
+.niro .niro-calc small {
+  font-weight: 400;
+}

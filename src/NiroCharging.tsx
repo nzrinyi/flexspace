@@ -1,171 +1,167 @@
-import { Help } from "./NiroLayout";
 import { useState } from "react";
 import { PlugZap } from "lucide-react";
-
-const batteryKwh = 64.8;
-const stations = [
-  {
-    name: "Overbrook Community Centre",
-    address: "33 Quill St",
-    power: 7.2,
-    rate: 2,
-    unit: "hour",
-    tariff: "FLO · 7.2 kW · $2/hour until unplugged",
-  },
-  {
-    name: "Canadian Tire Ottawa East",
-    address: "330 Coventry Rd",
-    power: 150,
-    rate: 0.6,
-    unit: "kWh",
-    tariff:
-      "Electrify Canada · CCS1 · $0.60/kWh. Listed idle fee $0.006667/min.",
-  },
-  {
-    name: "Loblaws McArthur Ave",
-    address: "100 McArthur Ave",
-    power: 150,
-    rate: 0.54,
-    unit: "minute",
-    tariff:
-      "Park + Charge · CCS1 · $0.54/min for the listed ≤50 and ≤100 kW tiers.",
-  },
-  {
-    name: "Environment and Climate Change Canada",
-    address: "335 River Rd",
-    power: 6.24,
-    rate: 0.95,
-    unit: "hour",
-    tariff: "FLO · 6.24 kW · $0.95/hour",
-  },
-];
-export function NiroCharging({ charge }: { charge: number | null }) {
-  const [override, setOverride] = useState<string | null>(null);
-  const [target, setTarget] = useState("80");
-  const [rate, setRate] = useState(".54");
-  const start = override ?? (charge == null ? "40" : String(charge));
-  const valid =
-    start !== "" &&
-    target !== "" &&
-    +start >= 0 &&
-    +start <= 100 &&
-    +target >= 0 &&
-    +target <= 100;
-  const gain = Math.max(0, +target - +start);
-  const energy = (batteryKwh * gain) / 100;
+import { Help } from "./NiroLayout";
+import { estimate, stations, type Charger } from "./niroModel";
+export function NiroCharging({
+  accountId,
+  charge,
+  target = 80,
+  home,
+  preferred = "All stations",
+}: {
+  accountId: string;
+  charge: number | null;
+  target?: number;
+  home?: Charger;
+  preferred?: string;
+}) {
+  const [open, setOpen] = useState(
+    () => localStorage.getItem("niro-calculator-open-" + accountId) === "true",
+  );
+  const [manual, setManual] = useState<string | null>(null),
+    [goal, setGoal] = useState<string | null>(null),
+    [selection, setSelection] = useState<string | null>(null),
+    [rate, setRate] = useState(".54"),
+    [sort, setSort] = useState("Cost");
+  const start = manual ?? String(charge ?? ""),
+    end = goal ?? String(target),
+    station = selection ?? preferred;
+  const valid = [start, end].every(
+    (s) => s.trim() !== "" && Number.isFinite(+s) && +s >= 0 && +s <= 100,
+  );
+  const all = home ? [...stations, home] : stations;
+  const results = all
+    .filter((s) => station === "All stations" || s.name === station)
+    .map((s) => {
+      const source = s === stations[2] ? { ...s, rate: +rate } : s;
+      return { source, e: estimate(source, +start, +end, 64.8) };
+    })
+    .sort(
+      (a, b) =>
+        (a.e?.[sort === "Cost" ? "cost" : "hours"] ?? Infinity) -
+        (b.e?.[sort === "Cost" ? "cost" : "hours"] ?? Infinity),
+    );
   return (
-    <section id="charging-comparison">
-      <h2>
-        <PlugZap /> Charging time and cost{" "}
-        <Help label="About charging estimates">
-          Estimated from station rates and your selected charge levels. Charging
-          speed depends on battery temperature and available power.
-        </Help>
-      </h2>
-      {charge == null && override === null && (
-        <p>
-          Example charge{" "}
-          <Help label="About example charge">
-            Using 40% until a vehicle reading is available.
-          </Help>
-        </p>
-      )}
-      <div className="niro-controls">
-        <label>
-          Starting charge (%)
-          <input
-            type="number"
-            min="0"
-            max="100"
-            value={start}
-            onChange={(e) => setOverride(e.target.value)}
-          />
-        </label>
-        <label>
-          Target (%)
-          <input
-            type="number"
-            min="0"
-            max="100"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-          />
-        </label>
-      </div>
-      {override !== null && charge != null && (
-        <button onClick={() => setOverride(null)}>
-          Use vehicle charge ({charge}%)
-        </button>
-      )}
-      {!valid ? (
-        <p>Enter percentages between 0 and 100.</p>
-      ) : (
+    <details
+      className="niro-calc"
+      open={open}
+      onToggle={(e) => {
+        setOpen(e.currentTarget.open);
+        localStorage.setItem(
+          "niro-calculator-open-" + accountId,
+          String(e.currentTarget.open),
+        );
+      }}
+    >
+      <summary>
+        <PlugZap /> Charging calculator <small>Time and cost</small>
+      </summary>
+      {open && (
         <>
-          {gain ? (
-            <p>About {energy.toFixed(1)} kWh to add to the battery.</p>
-          ) : (
-            <p>
-              Target already reached.{" "}
-              <button
-                onClick={() => {
-                  setOverride("40");
-                  setTarget("80");
-                }}
-              >
-                Compare 40% to 80%
-              </button>
-            </p>
+          <div className="niro-controls">
+            {[
+              ["Starting charge", start, setManual],
+              ["Target charge", end, setGoal],
+            ].map(([label, value, set]) => (
+              <label key={String(label)}>
+                {String(label)} (%)
+                <input
+                  inputMode="decimal"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={String(value)}
+                  onChange={(e) => (set as (v: string) => void)(e.target.value)}
+                />
+              </label>
+            ))}
+          </div>
+          {manual !== null && charge != null && (
+            <button onClick={() => setManual(null)}>Use vehicle reading</button>
           )}
-          <table className="niro-costs">
-            <thead>
-              <tr>
-                <th>Station</th>
-                <th>Time</th>
-                <th>Cost (CAD)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stations.map((s) => {
-                const dc = s.power >= 50;
-                const delivered = energy / (dc ? 0.95 : 0.9);
-                const above80 =
-                  (Math.max(0, +target - Math.max(80, +start)) * batteryKwh) /
-                  100;
-                const hours = dc
-                  ? ((energy - above80) / 60 + above80 / 25) / 0.95
-                  : delivered / s.power;
-                const minutes = Math.ceil(hours * 60);
-                const cost =
-                  s.unit === "hour"
-                    ? hours * s.rate
-                    : s.unit === "minute"
-                      ? hours * 60 * Number(rate)
-                      : delivered * s.rate;
-                return (
-                  <tr key={s.name}>
-                    <th scope="row">{s.name}</th>
-                    <td>
-                      ≈{" "}
-                      {Math.floor(minutes / 60) > 0
-                        ? Math.floor(minutes / 60) + " h "
-                        : ""}
-                      {minutes % 60} min
-                    </td>
-                    <td>${cost.toFixed(2)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <label>
-            McArthur pricing assumption
-            <select value={rate} onChange={(e) => setRate(e.target.value)}>
-              <option value=".54">$0.54/min · listed power tiers</option>
-              <option value=".10">$0.10/min · other listed rate</option>
-            </select>
-          </label>
+          <div className="niro-controls">
+            <label>
+              Location
+              <select
+                value={station}
+                onChange={(e) => setSelection(e.target.value)}
+              >
+                {["All stations", ...all.map((s) => s.name)].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Order by
+              <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                <option>Cost</option>
+                <option>Time</option>
+              </select>
+            </label>
+          </div>
+          {!valid ? (
+            <p>Enter a starting charge and target from 0 to 100%.</p>
+          ) : +start >= +end ? (
+            <p>Already at or above target</p>
+          ) : (
+            <>
+              <p>
+                {((+end - +start) * 0.648).toFixed(1)} kWh to add{" "}
+                <Help label="Estimate assumptions">
+                  Assumes 64.8 kWh usable capacity, 90% AC or 95% DC efficiency.
+                  DC averages up to 60 kW below 80% and 25 kW above. Cold
+                  batteries can charge more slowly. Public rates come from the
+                  household’s station listings. Overbrook bills until unplugged.
+                  Idle fees are excluded.
+                </Help>
+              </p>
+              {results.map(({ source: s, e }) => (
+                <article key={s.name}>
+                  <small>
+                    {s.method} · {s.power ?? "Unknown"} kW ·{" "}
+                    {s.rate === null
+                      ? "Rate unavailable"
+                      : "$" + s.rate + "/" + s.unit}
+                  </small>
+                  <b>{s.name}</b>
+                  {s.address && (
+                    <small>
+                      {s.address}{" "}
+                      <Help label={s.name + " pricing details"}>
+                        {s.tariff}
+                      </Help>
+                    </small>
+                  )}
+                  <strong>
+                    {e?.hours == null
+                      ? "Time unavailable"
+                      : Math.ceil(e.hours * 60) + " min"}{" "}
+                    ·{" "}
+                    {e?.cost == null
+                      ? "Cost unavailable"
+                      : "CA$" + e.cost.toFixed(2)}
+                  </strong>
+                  {e?.effective != null && (
+                    <small>CA${e.effective.toFixed(2)} per kWh added</small>
+                  )}
+                </article>
+              ))}
+              {(station === "All stations" || station === stations[2].name) && (
+                <label>
+                  McArthur rate
+                  <select
+                    value={rate}
+                    onChange={(e) => setRate(e.target.value)}
+                  >
+                    <option value=".54">$0.54/min · listed power tiers</option>
+                    <option value=".10">$0.10/min · alternate listing</option>
+                  </select>
+                </label>
+              )}
+            </>
+          )}
         </>
       )}
-    </section>
+    </details>
   );
 }

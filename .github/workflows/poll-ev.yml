@@ -54,3 +54,11 @@ jobs:
           else
             python poll_niro.py --mode "$MODE" --climate-temp "$TEMP"
           fi
+      - name: Evaluate opted-in vehicle alerts
+        if: success() && (github.event_name == 'schedule' || inputs.mode == 'cached')
+        working-directory: weather-collector
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.EV_FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          npm ci --omit=dev --no-audit --no-fund
+          node notifyVehicle.js
