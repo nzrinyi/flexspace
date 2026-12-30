@@ -165,7 +165,17 @@ def sync(db, manager, vehicle, mode):
     values["full_vin"] = bool(normalize_vin(getattr(vehicle, "VIN", None)))
     values.update(polled_at=now, poll_mode=mode, last_error=None)
     batch = db.batch()
-    batch.set(db.document("ev/latest"), values)
+    latest = db.document("ev/latest")
+    former = latest.get().to_dict() or {}
+    snapshot = values.copy()
+    retained = {}
+    for key in ("ev_battery_percentage", "ev_driving_range", "ev_battery_is_charging",
+                "ev_battery_is_plugged_in", "ev_target_range_charge_AC"):
+        if values[key] is None and isinstance(former.get(key), (int, float, bool)):
+            snapshot[key] = former[key]
+            retained[key] = former.get("retained", {}).get(key) or former.get("last_updated_at") or former.get("polled_at")
+    snapshot["retained"] = retained
+    batch.set(latest, snapshot)
     batch.set(db.collection("ev_history").document(), {
         key: values[key] for key in ("polled_at", "last_updated_at", "ev_battery_percentage", "ev_driving_range",
                                    "odometer", "car_battery_percentage", "ev_battery_is_charging")

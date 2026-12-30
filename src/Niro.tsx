@@ -167,6 +167,12 @@ function Vehicle({ email }: { email: string }) {
         Last synced {age(state.polled_at, now)} · Vehicle reading{" "}
         {age(state.last_updated_at, now)}
       </p>
+      {Object.keys(state.retained ?? {}).length > 0 && <p role="status">
+        Kia supplied a partial update. Last known readings: {Object.entries({
+          ev_battery_percentage:"battery", ev_driving_range:"range", ev_battery_is_charging:"charging",
+          ev_battery_is_plugged_in:"plug", ev_target_range_charge_AC:"AC limit"
+        }).filter(([key]) => key in state.retained).map(([key,label]) => label+" ("+age(state.retained[key],now)+")").join(", ")}.
+      </p>}
       {state.last_error && <p role="alert">{state.last_error}</p>}
       <div className="niro-grid">
         {[
