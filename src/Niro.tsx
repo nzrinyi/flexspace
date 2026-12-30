@@ -1,5 +1,7 @@
-import {NiroCharging} from "./NiroCharging";
+import { NiroCharging } from "./NiroCharging";
 import {
+  Settings,
+  X,
   BatteryCharging,
   Plug,
   Gauge,
@@ -18,7 +20,7 @@ import {
   History as Clock,
   LogOut,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, type CSSProperties } from "react";
 import { useAuthState } from "react-firebase-hooks/auth";
 import {
   GoogleAuthProvider,
@@ -66,25 +68,55 @@ const quantity = (v: unknown, unit: string) =>
     : "Unavailable";
 const flag = (v: unknown, yes: string, no: string) =>
   v == null ? "Unavailable" : v ? yes : no;
-function ottawa(t?:Timestamp){
- return t?.toDate().toLocaleString("en-CA",{timeZone:"America/Toronto",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) ?? "—";
+function ottawa(t?: Timestamp) {
+  return (
+    t
+      ?.toDate()
+      .toLocaleString("en-CA", {
+        timeZone: "America/Toronto",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      }) ?? "—"
+  );
 }
 
-function lastCharge(rows:DocumentData[]){
- let active=false, summary="", first:number|null=null, began:Timestamp|undefined, latest:number|null=null;
- for(const row of rows){
-  const charging=row.ev_battery_is_charging;
-  if(charging==null)continue;
-  const soc=row.ev_battery_percentage;
-  const at=row.last_updated_at ?? row.polled_at;
-  if(charging && !active){first=null;latest=null;began=at;}
-  if(charging || active){
-   if(typeof soc==="number"){first ??= soc;latest=soc;}
-   summary=(charging?"Charging":"Last observed charge")+" · "+(first==null?"Charge level unavailable":first+"% → "+latest+"%")+" · approx. "+ottawa(began)+" – "+ottawa(at);
+function lastCharge(rows: DocumentData[]) {
+  let active = false,
+    summary = "",
+    first: number | null = null,
+    began: Timestamp | undefined,
+    latest: number | null = null;
+  for (const row of rows) {
+    const charging = row.ev_battery_is_charging;
+    if (charging == null) continue;
+    const soc = row.ev_battery_percentage;
+    const at = row.last_updated_at ?? row.polled_at;
+    if (charging && !active) {
+      first = null;
+      latest = null;
+      began = at;
+    }
+    if (charging || active) {
+      if (typeof soc === "number") {
+        first ??= soc;
+        latest = soc;
+      }
+      summary =
+        (charging ? "Charging" : "Last observed charge") +
+        " · " +
+        (first == null
+          ? "Charge level unavailable"
+          : first + "% → " + latest + "%") +
+        " · approx. " +
+        ottawa(began) +
+        " – " +
+        ottawa(at);
+    }
+    active = Boolean(charging);
   }
-  active=Boolean(charging);
- }
- return summary;
+  return summary;
 }
 
 function age(value: Timestamp | undefined, now: number) {
@@ -97,20 +129,105 @@ function age(value: Timestamp | undefined, now: number) {
       : Math.floor(minutes / 60) + " h ago";
 }
 
+const accents = {
+  Teal: ["#106958", "#84dec7"],
+  Ocean: ["#205f9d", "#90c7ff"],
+  Violet: ["#704294", "#d4abfa"],
+  Amber: ["#825510", "#f3cb79"],
+  Rose: ["#983c61", "#ffaccf"],
+};
+function savedPreference(key: string, choices: string[], fallback: string) {
+  try {
+    const v = localStorage.getItem("niro-" + key);
+    return v && choices.includes(v) ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
 export default function Niro({ back }: { back: () => void }) {
   useInstall("niro");
   const [user, loading] = useAuthState(account);
   const [error, setError] = useState("");
+  const [theme, setTheme] = useState(() =>
+    savedPreference("theme", ["System", "Light", "Dark"], "System"),
+  );
+  const [accent, setAccent] = useState(
+    () =>
+      savedPreference(
+        "accent",
+        Object.keys(accents),
+        "Teal",
+      ) as keyof typeof accents,
+  );
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    try {
+      localStorage.setItem("niro-theme", theme);
+      localStorage.setItem("niro-accent", accent);
+    } catch {}
+  }, [theme, accent]);
   return (
-    <main className="niro">
-      <FlexBack onClick={back} />
-      <header>
-        <small>
-          <Car /> MY GARAGE · CANADA
-        </small>
-        <h1>Niro EV</h1>
-        <p>2026 Kia Niro EV Wave</p>
+    <main
+      className="niro"
+      data-theme={theme}
+      style={
+        {
+          "--accent-light": accents[accent][0],
+          "--accent-dark": accents[accent][1],
+        } as CSSProperties
+      }
+    >
+      <header className="niro-toolbar">
+        <FlexBack onClick={back} />
+        <h1>
+          Niro EV <small>2026 Wave</small>
+        </h1>
+        <button
+          className="niro-gear"
+          aria-label="Niro settings"
+          onClick={() => dialog.current?.showModal()}
+        >
+          <Settings />
+        </button>
       </header>
+      <dialog
+        ref={dialog}
+        aria-labelledby="niro-settings-title"
+        className="niro-settings"
+      >
+        <div className="niro-line">
+          <h2 id="niro-settings-title">Settings</h2>
+          <button
+            aria-label="Close settings"
+            onClick={() => dialog.current?.close()}
+          >
+            <X />
+          </button>
+        </div>
+        <label>
+          Appearance
+          <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+            {["System", "Light", "Dark"].map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <fieldset>
+          <legend>Accent colour</legend>
+          <div className="niro-swatches">
+            {(Object.keys(accents) as (keyof typeof accents)[]).map((name) => (
+              <button
+                key={name}
+                aria-pressed={accent === name}
+                onClick={() => setAccent(name)}
+              >
+                <i style={{ background: accents[name][0] }} />
+                {name}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </dialog>
       {loading ? (
         <p>Checking sign-in…</p>
       ) : user ? (
@@ -169,8 +286,16 @@ function Vehicle({ email }: { email: string }) {
   const icons = [Plug, Zap, Battery, Lock, Wind, Gauge];
   return (
     <>
-      <p>Car reported {ottawa(state.last_updated_at)} · Checked {ottawa(state.polled_at)}</p>
-      {state.drive_delta>0 && <p><Route/> {quantity(state.drive_delta," km")} between odometer readings · {ottawa(state.drive_at)}</p>}
+      <p>
+        Car reported {ottawa(state.last_updated_at)} · Checked{" "}
+        {ottawa(state.polled_at)}
+      </p>
+      {state.drive_delta > 0 && (
+        <p>
+          <Route /> {quantity(state.drive_delta, " km")} between odometer
+          readings · {ottawa(state.drive_at)}
+        </p>
+      )}
       <section className="niro-power">
         <small>
           <BatteryCharging /> Traction battery
@@ -188,12 +313,25 @@ function Vehicle({ email }: { email: string }) {
         </strong>
       </section>
 
-      {Object.keys(state.retained ?? {}).length > 0 && <p role="status">
-        Kia supplied a partial update. Last known readings: {Object.entries({
-          ev_battery_percentage:"battery", ev_driving_range:"range", ev_battery_is_charging:"charging",
-          ev_battery_is_plugged_in:"plug", ev_target_range_charge_AC:"AC limit"
-        }).filter(([key]) => key in state.retained).map(([key,label]) => label+" ("+age(state.retained[key],now)+")").join(", ")}.
-      </p>}
+      {Object.keys(state.retained ?? {}).length > 0 && (
+        <p role="status">
+          Kia supplied a partial update. Last known readings:{" "}
+          {Object.entries({
+            ev_battery_percentage: "battery",
+            ev_driving_range: "range",
+            ev_battery_is_charging: "charging",
+            ev_battery_is_plugged_in: "plug",
+            ev_target_range_charge_AC: "AC limit",
+          })
+            .filter(([key]) => key in state.retained)
+            .map(
+              ([key, label]) =>
+                label + " (" + age(state.retained[key], now) + ")",
+            )
+            .join(", ")}
+          .
+        </p>
+      )}
       {state.last_error && <p role="alert">{state.last_error}</p>}
       <div className="niro-grid">
         {[
@@ -227,8 +365,23 @@ function Vehicle({ email }: { email: string }) {
         })}
       </div>
       <Details state={state} />
-      <NiroCharging charge={charge ?? null}/>
-      {state.full_vin ? <Controls email={email} enabled/> : <details><summary><Car/> Remote controls</summary><p>Kia supplies a partial VIN for this car. Use Kia Connect for doors, climate, and charging.</p><a href="https://kiaconnect.ca/" target="_blank" rel="noreferrer">Open Kia Connect ↗</a></details>}
+      <NiroCharging charge={charge ?? null} />
+      {state.full_vin ? (
+        <Controls email={email} enabled />
+      ) : (
+        <details>
+          <summary>
+            <Car /> Remote controls
+          </summary>
+          <p>
+            Kia supplies a partial VIN for this car. Use Kia Connect for doors,
+            climate, and charging.
+          </p>
+          <a href="https://kiaconnect.ca/" target="_blank" rel="noreferrer">
+            Open Kia Connect ↗
+          </a>
+        </details>
+      )}
       <History now={now} />
       <Trips trips={state.trips ?? []} />
     </>
@@ -423,7 +576,11 @@ function History({ now }: { now: number }) {
           </button>
         ))}
       </div>
-      {session && <p><Plug/> {session}</p>}
+      {session && (
+        <p>
+          <Plug /> {session}
+        </p>
+      )}
       {error || samples.length < 2 ? (
         <p>{error || "Your trend will appear after two readings."}</p>
       ) : (
