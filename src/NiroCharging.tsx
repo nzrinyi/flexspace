@@ -57,7 +57,9 @@ export function NiroCharging({ charge }: { charge: number | null }) {
       <h2>
         <PlugZap /> Charging time and cost
       </h2>
-      {charge == null && override === null && <p>Using a 40% example until a vehicle reading is available.</p>}
+      {charge == null && override === null && (
+        <p>Using a 40% example until a vehicle reading is available.</p>
+      )}
       <div className="niro-controls">
         <label>
           Starting charge (%)
@@ -87,62 +89,71 @@ export function NiroCharging({ charge }: { charge: number | null }) {
       )}
       {!valid ? (
         <p>Enter percentages between 0 and 100.</p>
-
       ) : (
         <>
-          {gain ? <p>About {energy.toFixed(1)} kWh to add to the battery.</p> : <p>Target already reached. <button onClick={()=>{setOverride("40");setTarget("80")}}>Compare 40% to 80%</button></p>}
-          <table className="niro-costs"><thead><tr><th>Station</th><th>Time</th><th>Cost (CAD)</th></tr></thead><tbody>
-          {stations.map((s) => {
-            const dc = s.power >= 50;
-            const delivered = energy / (dc ? 0.95 : 0.9);
-            const above80 =
-              (Math.max(0, +target - Math.max(80, +start)) * batteryKwh) / 100;
-            const hours = dc
-              ? ((energy - above80) / 60 + above80 / 25) / 0.95
-              : delivered / s.power;
-            const minutes = Math.ceil(hours * 60);
-            const cost =
-              s.unit === "hour"
-                ? hours * s.rate
-                : s.unit === "minute"
-                  ? hours * 60 * Number(rate)
-                  : delivered * s.rate;
-            return (
-              <tr key={s.name}>
-                
-                <th scope="row">{s.name}</th>
-                <td>
-                  ≈{" "}
-                  {Math.floor(minutes / 60) > 0
-                    ? Math.floor(minutes / 60) + " h "
-                    : ""}
-                  {minutes % 60} min</td><td>${cost.toFixed(2)}
-                </td>
-</tr>
-            );
-          })}
-          </tbody></table>
-          <details><summary>Rates and assumptions</summary>{stations.map(s=><p key={s.name}><b>{s.name}</b> · {s.address}<br/>{s.tariff}</p>)}                
-                  <label>
-                    McArthur pricing assumption
-                    <select
-                      value={rate}
-                      onChange={(e) => setRate(e.target.value)}
-                    >
-                      <option value=".54">
-                        $0.54/min · listed power tiers
-                      </option>
-                      <option value=".10">$0.10/min · other listed rate</option>
-                    </select>
-                  </label>
-
-<small>
-            CAD estimates from your station screenshots, before any taxes or
-            idle time. Assumes 64.8 kWh usable, 90% AC and 95% DC efficiency. DC
-            assumes 60 kW average below 80% and 25 kW above. Battery temperature
-            and shared power can change the time. Confirm pricing at the
-            charger.
-          </small></details>
+          {gain ? (
+            <p>About {energy.toFixed(1)} kWh to add to the battery.</p>
+          ) : (
+            <p>
+              Target already reached.{" "}
+              <button
+                onClick={() => {
+                  setOverride("40");
+                  setTarget("80");
+                }}
+              >
+                Compare 40% to 80%
+              </button>
+            </p>
+          )}
+          <table className="niro-costs">
+            <thead>
+              <tr>
+                <th>Station</th>
+                <th>Time</th>
+                <th>Cost (CAD)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stations.map((s) => {
+                const dc = s.power >= 50;
+                const delivered = energy / (dc ? 0.95 : 0.9);
+                const above80 =
+                  (Math.max(0, +target - Math.max(80, +start)) * batteryKwh) /
+                  100;
+                const hours = dc
+                  ? ((energy - above80) / 60 + above80 / 25) / 0.95
+                  : delivered / s.power;
+                const minutes = Math.ceil(hours * 60);
+                const cost =
+                  s.unit === "hour"
+                    ? hours * s.rate
+                    : s.unit === "minute"
+                      ? hours * 60 * Number(rate)
+                      : delivered * s.rate;
+                return (
+                  <tr key={s.name}>
+                    <th scope="row">{s.name}</th>
+                    <td>
+                      ≈{" "}
+                      {Math.floor(minutes / 60) > 0
+                        ? Math.floor(minutes / 60) + " h "
+                        : ""}
+                      {minutes % 60} min
+                    </td>
+                    <td>${cost.toFixed(2)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <label>
+            McArthur pricing assumption
+            <select value={rate} onChange={(e) => setRate(e.target.value)}>
+              <option value=".54">$0.54/min · listed power tiers</option>
+              <option value=".10">$0.10/min · other listed rate</option>
+            </select>
+          </label>
         </>
       )}
     </section>

@@ -70,15 +70,13 @@ const flag = (v: unknown, yes: string, no: string) =>
   v == null ? "Unavailable" : v ? yes : no;
 function ottawa(t?: Timestamp) {
   return (
-    t
-      ?.toDate()
-      .toLocaleString("en-CA", {
-        timeZone: "America/Toronto",
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      }) ?? "—"
+    t?.toDate().toLocaleString("en-CA", {
+      timeZone: "America/Toronto",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }) ?? "—"
   );
 }
 
@@ -256,6 +254,8 @@ export default function Niro({ back }: { back: () => void }) {
 function Vehicle({ email }: { email: string }) {
   const [state, setState] = useState<DocumentData | null>(null);
   const [error, setError] = useState("");
+  const pages = ["Overview", "Vehicle", "Trends", "Trips"] as const;
+  const [page, setPage] = useState<(typeof pages)[number]>("Overview");
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
@@ -286,104 +286,157 @@ function Vehicle({ email }: { email: string }) {
   const icons = [Plug, Zap, Battery, Lock, Wind, Gauge];
   return (
     <>
-      <p>
-        Car reported {ottawa(state.last_updated_at)} · Checked{" "}
-        {ottawa(state.polled_at)}
-      </p>
-      {state.drive_delta > 0 && (
-        <p>
-          <Route /> {quantity(state.drive_delta, " km")} between odometer
-          readings · {ottawa(state.drive_at)}
-        </p>
-      )}
-      <section className="niro-power">
-        <small>
-          <BatteryCharging /> Traction battery
-        </small>
-        <h2>{quantity(charge, "%")}</h2>
-        <div className="niro-meter">
-          <i style={{ width: Math.max(0, Math.min(100, charge ?? 0)) + "%" }} />
-        </div>
-        <p>
-          80% daily target · AC limit{" "}
-          {quantity(state.ev_target_range_charge_AC, "%")}
-        </p>
-        <strong>
-          <Route /> {quantity(state.ev_driving_range, " km")} estimated range
-        </strong>
-      </section>
-
-      {Object.keys(state.retained ?? {}).length > 0 && (
-        <p role="status">
-          Kia supplied a partial update. Last known readings:{" "}
-          {Object.entries({
-            ev_battery_percentage: "battery",
-            ev_driving_range: "range",
-            ev_battery_is_charging: "charging",
-            ev_battery_is_plugged_in: "plug",
-            ev_target_range_charge_AC: "AC limit",
-          })
-            .filter(([key]) => key in state.retained)
-            .map(
-              ([key, label]) =>
-                label + " (" + age(state.retained[key], now) + ")",
-            )
-            .join(", ")}
-          .
-        </p>
-      )}
-      {state.last_error && <p role="alert">{state.last_error}</p>}
-      <NiroCharging charge={charge ?? null} />
-      <div className="niro-grid">
-        {[
-          [
-            "Charge port",
-            flag(state.ev_battery_is_plugged_in, "Plugged in", "Unplugged"),
-          ],
-          ["Charging", flag(state.ev_battery_is_charging, "Charging", "Idle")],
-          [
-            "12V auxiliary battery",
-            quantity(state.car_battery_percentage, "%"),
-          ],
-          ["Doors", flag(state.is_locked, "Locked", "Unlocked")],
-          ["Cabin climate", flag(state.air_control_is_on, "On", "Off")],
-          ["Odometer", quantity(state.odometer, " km")],
-        ].map(([label, value], index) => {
-          const Icon = icons[index];
-          return (
-            <article key={label}>
-              <small>
-                <Icon /> {label}
-              </small>
-              <strong>{value}</strong>
-              {label.startsWith("12V") &&
-                typeof state.car_battery_percentage === "number" &&
-                state.car_battery_percentage < 50 && (
-                  <mark>Low auxiliary charge</mark>
-                )}
-            </article>
-          );
-        })}
+      <div
+        className="niro-navigation"
+        role="tablist"
+        aria-label="Dashboard views"
+      >
+        {pages.map((name, index) => (
+          <button
+            role="tab"
+            key={name}
+            id={"tab-" + name}
+            aria-controls={"panel-" + name}
+            aria-selected={page === name}
+            tabIndex={page === name ? 0 : -1}
+            onClick={() => setPage(name)}
+            onKeyDown={(e) => {
+              const next =
+                e.key === "ArrowRight"
+                  ? (index + 1) % 4
+                  : e.key === "ArrowLeft"
+                    ? (index + 3) % 4
+                    : e.key === "Home"
+                      ? 0
+                      : e.key === "End"
+                        ? 3
+                        : null;
+              if (next === null) return;
+              e.preventDefault();
+              setPage(pages[next]);
+              document.getElementById("tab-" + pages[next])?.focus();
+            }}
+          >
+            {name}
+          </button>
+        ))}
       </div>
-      <Details state={state} />
-      {state.full_vin ? (
-        <Controls email={email} enabled />
-      ) : (
-        <details>
-          <summary>
-            <Car /> Remote controls
-          </summary>
+      <div role="tabpanel" id={"panel-" + page} aria-labelledby={"tab-" + page}>
+        <div hidden={page !== "Overview"}>
           <p>
-            Kia supplies a partial VIN for this car. Use Kia Connect for doors,
-            climate, and charging.
+            Car reported {ottawa(state.last_updated_at)} · Checked{" "}
+            {ottawa(state.polled_at)}
           </p>
-          <a href="https://kiaconnect.ca/" target="_blank" rel="noreferrer">
-            Open Kia Connect ↗
-          </a>
-        </details>
-      )}
-      <History now={now} />
-      <Trips trips={state.trips ?? []} />
+          {state.drive_delta > 0 && (
+            <p>
+              <Route /> {quantity(state.drive_delta, " km")} between odometer
+              readings · {ottawa(state.drive_at)}
+            </p>
+          )}
+          <section className="niro-power">
+            <small>
+              <BatteryCharging /> Traction battery
+            </small>
+            <h2>{quantity(charge, "%")}</h2>
+            <div className="niro-meter">
+              <i
+                style={{ width: Math.max(0, Math.min(100, charge ?? 0)) + "%" }}
+              />
+            </div>
+            <p>
+              80% daily target · AC limit{" "}
+              {quantity(state.ev_target_range_charge_AC, "%")}
+            </p>
+            <strong>
+              <Route /> {quantity(state.ev_driving_range, " km")} estimated
+              range
+            </strong>
+          </section>
+
+          {Object.keys(state.retained ?? {}).length > 0 && (
+            <p role="status">
+              Kia supplied a partial update. Last known readings:{" "}
+              {Object.entries({
+                ev_battery_percentage: "battery",
+                ev_driving_range: "range",
+                ev_battery_is_charging: "charging",
+                ev_battery_is_plugged_in: "plug",
+                ev_target_range_charge_AC: "AC limit",
+              })
+                .filter(([key]) => key in state.retained)
+                .map(
+                  ([key, label]) =>
+                    label + " (" + age(state.retained[key], now) + ")",
+                )
+                .join(", ")}
+              .
+            </p>
+          )}
+          {state.last_error && <p role="alert">{state.last_error}</p>}
+          <NiroCharging charge={charge ?? null} />
+          <div className="niro-grid">
+            {[
+              [
+                "Charge port",
+                flag(state.ev_battery_is_plugged_in, "Plugged in", "Unplugged"),
+              ],
+              [
+                "Charging",
+                flag(state.ev_battery_is_charging, "Charging", "Idle"),
+              ],
+              [
+                "12V auxiliary battery",
+                quantity(state.car_battery_percentage, "%"),
+              ],
+              ["Doors", flag(state.is_locked, "Locked", "Unlocked")],
+              ["Cabin climate", flag(state.air_control_is_on, "On", "Off")],
+              ["Odometer", quantity(state.odometer, " km")],
+            ].map(([label, value], index) => {
+              const Icon = icons[index];
+              return (
+                <article key={label}>
+                  <small>
+                    <Icon /> {label}
+                  </small>
+                  <strong>{value}</strong>
+                  {label.startsWith("12V") &&
+                    typeof state.car_battery_percentage === "number" &&
+                    state.car_battery_percentage < 50 && (
+                      <mark>Low auxiliary charge</mark>
+                    )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+        {page === "Vehicle" && (
+          <>
+            <Details state={state} />
+            {state.full_vin ? (
+              <Controls email={email} enabled />
+            ) : (
+              <section>
+                <h2>
+                  <Car /> Remote controls
+                </h2>
+                <p>
+                  Kia supplies a partial VIN for this car. Use Kia Connect for
+                  doors, climate, and charging.
+                </p>
+                <a
+                  href="https://kiaconnect.ca/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open Kia Connect ↗
+                </a>
+              </section>
+            )}
+          </>
+        )}
+        {page === "Trends" && <History now={now} />}
+        {page === "Trips" && <Trips trips={state.trips ?? []} />}
+      </div>
     </>
   );
 }
@@ -411,10 +464,10 @@ function Details({ state }: { state: DocumentData }) {
   ].filter(([key]) => state[key] != null);
   if (!sensors.length) return null;
   return (
-    <details>
-      <summary>
+    <section>
+      <h2>
         <ShieldCheck /> Vehicle details · {sensors.length} readings
-      </summary>
+      </h2>
       {sensors.map(([key, label, unit]) => (
         <div className="niro-line" key={key}>
           <span>{label}</span>
@@ -427,7 +480,7 @@ function Details({ state }: { state: DocumentData }) {
           </b>
         </div>
       ))}
-    </details>
+    </section>
   );
 }
 
@@ -482,8 +535,8 @@ function Trips({ trips }: { trips: DocumentData[] }) {
                 </div>
               </div>
             ))}
-          <details>
-            <summary>Recent trips</summary>
+          <section>
+            <h2>Recent trips</h2>
             {trips.map((t, i) => (
               <div className="niro-line" key={i}>
                 {t.start.slice(5, 16).replace("T", " ")}
@@ -496,7 +549,7 @@ function Trips({ trips }: { trips: DocumentData[] }) {
                 </b>
               </div>
             ))}
-          </details>
+          </section>
         </>
       )}
     </section>
@@ -710,10 +763,10 @@ function Controls({ email, enabled }: { email: string; enabled: boolean }) {
     );
   }
   return (
-    <details open={enabled}>
-      <summary>
+    <section>
+      <h2>
         <Car /> Vehicle controls · {enabled ? "Available" : "Read only"}
-      </summary>
+      </h2>
       {!enabled && (
         <p>
           Kia supplied a partial VIN. Use Kia Connect for remote controls until
@@ -774,6 +827,6 @@ function Controls({ email, enabled }: { email: string; enabled: boolean }) {
           </li>
         ))}
       </ul>
-    </details>
+    </section>
   );
 }
