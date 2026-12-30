@@ -115,6 +115,37 @@ def connect(db, channel=None, *, cached_only=False):
     return manager, matches[0]
 
 
+DETAILS = (
+    "ev_charge_limits_dc", "ev_estimated_current_charge_duration",
+    "ev_battery_precondition_enabled", "defrost_is_on", "steering_wheel_heater_is_on",
+    "tire_pressure_all_warning_is_on", "brake_fluid_warning_is_on", "washer_fluid_warning_is_on",
+    "hood_is_open", "trunk_is_open", "sunroof_is_open",
+    "front_left_door_is_open", "front_right_door_is_open", "back_left_door_is_open",
+    "back_right_door_is_open", "front_left_window_is_open", "front_right_window_is_open",
+    "back_left_window_is_open", "back_right_window_is_open",
+)
+
+
+def trip_summary(vehicle):
+    rows = getattr(vehicle, "daily_stats", None) or []
+    trips = []
+    for row in rows:
+        date = getattr(row, "date", None)
+        if not isinstance(date, datetime):
+            continue
+        trip = {"start": date.isoformat()}
+        for key in ("distance", "total_consumed", "regenerated_energy", "engine_consumption",
+                    "climate_consumption", "onboard_electronics_consumption", "battery_care_consumption"):
+            try:
+                trip[key] = float(getattr(row, key, None))
+            except (TypeError, ValueError):
+                continue
+        if "distance" in trip and getattr(row, "distance_unit", "") in ("mi", "mile", "miles"):
+            trip["distance"] *= 1.609344
+        trips.append(trip)
+    return sorted(trips, key=lambda trip: trip["start"], reverse=True)[:100]
+
+
 def sync(db, manager, vehicle, mode):
     manager.update_all_vehicles_with_cached_state()
     values = {key: getattr(vehicle, key, None) for key in FIELDS}
@@ -126,11 +157,18 @@ def sync(db, manager, vehicle, mode):
         if values[key] is not None and getattr(vehicle, key + "_unit", "") in ("mi", "mile", "miles"):
             values[key] = round(values[key] * 1.609344, 1)
     now = datetime.now(timezone.utc)
+    for key in DETAILS:
+        value = getattr(vehicle, key, None)
+        if isinstance(value, (bool, int, float)):
+            values[key] = value
+    values["trips"] = trip_summary(vehicle)
+    values["full_vin"] = bool(normalize_vin(getattr(vehicle, "VIN", None)))
     values.update(polled_at=now, poll_mode=mode, last_error=None)
     batch = db.batch()
     batch.set(db.document("ev/latest"), values)
     batch.set(db.collection("ev_history").document(), {
-        key: values[key] for key in ("polled_at", "last_updated_at", "ev_battery_percentage", "ev_driving_range")
+        key: values[key] for key in ("polled_at", "last_updated_at", "ev_battery_percentage", "ev_driving_range",
+                                   "odometer", "car_battery_percentage", "ev_battery_is_charging")
     } | {"expires_at": now + timedelta(days=30)})
     batch.commit()
 

@@ -1,102 +1,592 @@
+import {
+  BatteryCharging,
+  Plug,
+  Gauge,
+  Lock,
+  Unlock,
+  Wind,
+  Route,
+  Car,
+  ChartLine,
+  Zap,
+  RefreshCw,
+  Thermometer,
+  Battery,
+  CircleStop,
+  ShieldCheck,
+  History as Clock,
+  LogOut,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuthState } from "react-firebase-hooks/auth";
-import { GoogleAuthProvider, signInWithPopup, signOut, getAuth } from "firebase/auth";
+import {
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  getAuth,
+} from "firebase/auth";
 import { initializeApp, getApps } from "firebase/app";
-import { addDoc, collection, doc, getFirestore, limit, onSnapshot, orderBy, query, serverTimestamp, Timestamp, where, type DocumentData } from "firebase/firestore";
+import {
+  addDoc,
+  collection,
+  doc,
+  getFirestore,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  Timestamp,
+  where,
+  type DocumentData,
+} from "firebase/firestore";
 import { app } from "./firebase";
 import { FlexBack } from "./FlexBack";
 import { useInstall } from "./install";
 import "./niro.css";
 
-const vehicleApp = getApps().find(a => a.name === "niro") ?? initializeApp(app.options, "niro");
+const vehicleApp =
+  getApps().find((a) => a.name === "niro") ??
+  initializeApp(app.options, "niro");
 const account = getAuth(vehicleApp);
 const db = getFirestore(vehicleApp);
-const labels = {force:"Force refresh (wake car)", climate:"Precondition climate", lock:"Lock", unlock:"Unlock", charge_start:"Start charge", charge_stop:"Stop charge"};
+const labels = {
+  force: "Force refresh (wake car)",
+  climate: "Precondition climate",
+  lock: "Lock",
+  unlock: "Unlock",
+  charge_start: "Start charge",
+  charge_stop: "Stop charge",
+};
 type Action = keyof typeof labels;
-const quantity = (v:unknown, unit:string) => typeof v === "number" ? v.toLocaleString(undefined,{maximumFractionDigits:1}) + unit : "Unavailable";
-const flag = (v:unknown, yes:string, no:string) => v == null ? "Unavailable" : v ? yes : no;
-function age(value:Timestamp | undefined, now:number) {
+const quantity = (v: unknown, unit: string) =>
+  typeof v === "number"
+    ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) + unit
+    : "Unavailable";
+const flag = (v: unknown, yes: string, no: string) =>
+  v == null ? "Unavailable" : v ? yes : no;
+function age(value: Timestamp | undefined, now: number) {
   if (!value) return "Awaiting first reading";
-  const minutes = Math.max(0, Math.floor((now-value.toMillis())/60000));
-  return minutes < 1 ? "Just now" : minutes < 60 ? minutes+" min ago" : Math.floor(minutes/60)+" h ago";
+  const minutes = Math.max(0, Math.floor((now - value.toMillis()) / 60000));
+  return minutes < 1
+    ? "Just now"
+    : minutes < 60
+      ? minutes + " min ago"
+      : Math.floor(minutes / 60) + " h ago";
 }
 
-export default function Niro({back}:{back:()=>void}) {
+export default function Niro({ back }: { back: () => void }) {
   useInstall("niro");
-  const [user,loading] = useAuthState(account);
-  const [error,setError] = useState("");
-  return <main className="niro"><FlexBack onClick={back}/><header><small>MY GARAGE · CANADA</small><h1>Niro EV</h1><p>2026 Kia Niro EV Wave</p></header>
-    {loading ? <p>Checking sign-in…</p> : user ? <><Vehicle key={user.uid} email={user.email ?? ""}/><button onClick={()=>signOut(account)}>Sign out</button></> :
-    <button onClick={()=>signInWithPopup(account,new GoogleAuthProvider()).catch(()=>setError("Google sign-in did not complete. Please try again."))}>Continue with Google</button>}
-    {error && !user && <p role="alert">{error}</p>}</main>;
+  const [user, loading] = useAuthState(account);
+  const [error, setError] = useState("");
+  return (
+    <main className="niro">
+      <FlexBack onClick={back} />
+      <header>
+        <small>
+          <Car /> MY GARAGE · CANADA
+        </small>
+        <h1>Niro EV</h1>
+        <p>2026 Kia Niro EV Wave</p>
+      </header>
+      {loading ? (
+        <p>Checking sign-in…</p>
+      ) : user ? (
+        <>
+          <Vehicle key={user.uid} email={user.email ?? ""} />
+          <button onClick={() => signOut(account)}>
+            <LogOut /> Sign out
+          </button>
+        </>
+      ) : (
+        <button
+          onClick={() =>
+            signInWithPopup(account, new GoogleAuthProvider()).catch(() =>
+              setError("Google sign-in did not complete. Please try again."),
+            )
+          }
+        >
+          Continue with Google
+        </button>
+      )}
+      {error && !user && <p role="alert">{error}</p>}
+    </main>
+  );
 }
 
-function Vehicle({email}:{email:string}) {
-  const [state,setState] = useState<DocumentData|null>(null);
-  const [error,setError] = useState("");
-  const [now,setNow] = useState(Date.now);
-  useEffect(()=>{
-    const timer = setInterval(()=>setNow(Date.now()),30000);
-    const stop = onSnapshot(doc(db,"ev/latest"), {includeMetadataChanges:true}, snapshot=>{
-      if (snapshot.metadata.fromCache) return;
-      setError(""); setState(snapshot.data() ?? {});
-    },err=>{setState(null);setError(err.code==="permission-denied" ? "Access denied. This Google account isn’t on the vehicle access list." : "Vehicle data unavailable. Check your connection.")});
-    return ()=>{stop();clearInterval(timer)};
-  },[]);
+function Vehicle({ email }: { email: string }) {
+  const [state, setState] = useState<DocumentData | null>(null);
+  const [error, setError] = useState("");
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    const stop = onSnapshot(
+      doc(db, "ev/latest"),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (snapshot.metadata.fromCache) return;
+        setError("");
+        setState(snapshot.data() ?? {});
+      },
+      (err) => {
+        setState(null);
+        setError(
+          err.code === "permission-denied"
+            ? "Access denied. This Google account isn’t on the vehicle access list."
+            : "Vehicle data unavailable. Check your connection.",
+        );
+      },
+    );
+    return () => {
+      stop();
+      clearInterval(timer);
+    };
+  }, []);
   if (!state) return <p role="status">{error || "Checking vehicle access…"}</p>;
-  const charge=state.ev_battery_percentage;
-  return <><section className="niro-power"><small>Traction battery</small><h2>{quantity(charge,"%")}</h2>
-    <div className="niro-meter"><i style={{width:Math.max(0, Math.min(100,charge ?? 0))+"%"}}/></div>
-    <p>80% daily target · AC limit {quantity(state.ev_target_range_charge_AC,"%")}</p><strong>{quantity(state.ev_driving_range," km")} estimated range</strong></section>
-    <p>Last synced {age(state.polled_at,now)} · Vehicle reading {age(state.last_updated_at,now)}</p>
-    {state.last_error && <p role="alert">{state.last_error}</p>}
-    <div className="niro-grid">{[
-      ["Charge port",flag(state.ev_battery_is_plugged_in,"Plugged in","Unplugged")],
-      ["Charging",flag(state.ev_battery_is_charging,"Charging","Idle")],
-      ["12V auxiliary battery",quantity(state.car_battery_percentage,"%")],
-      ["Doors",flag(state.is_locked,"Locked","Unlocked")],
-      ["Cabin climate",flag(state.air_control_is_on,"On","Off")],
-      ["Odometer",quantity(state.odometer," km")]
-    ].map(([label,value])=><article key={label}><small>{label}</small><strong>{value}</strong>{label.startsWith("12V") && typeof state.car_battery_percentage==="number" && state.car_battery_percentage<50 && <mark>Low auxiliary charge</mark>}</article>)}</div>
-    <History now={now}/><Controls email={email}/></>;
+  const charge = state.ev_battery_percentage;
+  const icons = [Plug, Zap, Battery, Lock, Wind, Gauge];
+  return (
+    <>
+      <section className="niro-power">
+        <small>
+          <BatteryCharging /> Traction battery
+        </small>
+        <h2>{quantity(charge, "%")}</h2>
+        <div className="niro-meter">
+          <i style={{ width: Math.max(0, Math.min(100, charge ?? 0)) + "%" }} />
+        </div>
+        <p>
+          80% daily target · AC limit{" "}
+          {quantity(state.ev_target_range_charge_AC, "%")}
+        </p>
+        <strong>
+          <Route /> {quantity(state.ev_driving_range, " km")} estimated range
+        </strong>
+      </section>
+      <p>
+        Last synced {age(state.polled_at, now)} · Vehicle reading{" "}
+        {age(state.last_updated_at, now)}
+      </p>
+      {state.last_error && <p role="alert">{state.last_error}</p>}
+      <div className="niro-grid">
+        {[
+          [
+            "Charge port",
+            flag(state.ev_battery_is_plugged_in, "Plugged in", "Unplugged"),
+          ],
+          ["Charging", flag(state.ev_battery_is_charging, "Charging", "Idle")],
+          [
+            "12V auxiliary battery",
+            quantity(state.car_battery_percentage, "%"),
+          ],
+          ["Doors", flag(state.is_locked, "Locked", "Unlocked")],
+          ["Cabin climate", flag(state.air_control_is_on, "On", "Off")],
+          ["Odometer", quantity(state.odometer, " km")],
+        ].map(([label, value], index) => {
+          const Icon = icons[index];
+          return (
+            <article key={label}>
+              <small>
+                <Icon /> {label}
+              </small>
+              <strong>{value}</strong>
+              {label.startsWith("12V") &&
+                typeof state.car_battery_percentage === "number" &&
+                state.car_battery_percentage < 50 && (
+                  <mark>Low auxiliary charge</mark>
+                )}
+            </article>
+          );
+        })}
+      </div>
+      <Details state={state} />
+      <Controls email={email} enabled={state.full_vin === true} />
+      <History now={now} />
+      <Trips trips={state.trips ?? []} />
+    </>
+  );
 }
 
-function History({now}:{now:number}) {
-  const [days,setDays]=useState(1);
-  const [rows,setRows]=useState<DocumentData[]>([]);
-  const [error,setError]=useState("");
-  const end=Math.floor(now/60000)*60000+60000;
-  const start=end-days*86400000;
-  useEffect(()=>{
-    setRows([]);setError("");
-    return onSnapshot(query(collection(db,"ev_history"),where("polled_at",">=",Timestamp.fromMillis(start)),orderBy("polled_at")),snap=>setRows(snap.docs.map(d=>d.data())),()=>setError("History unavailable."));
-  },[start]);
-  return <section><h2>Battery history</h2><label>Period <select value={days} onChange={e=>setDays(Number(e.target.value))}><option value={1}>Last 24 hours</option><option value={7}>Last 7 days</option></select></label>
-    {error || !rows.length ? <p>{error || "Waiting for telemetry samples."}</p> :
-    [["ev_battery_percentage","Charge","%"],["ev_driving_range","Range"," km"]].map(([field,label,unit])=>{
-      const samples=rows.filter(r=>typeof r[field]==="number");
-      const max=field==="ev_battery_percentage"?100:Math.max(1,...samples.map(r=>r[field]));
-      const pts=samples.map(r=>[3+294*(r.polled_at.toMillis()-start)/(end-start),53-50*r[field]/max]);
-      return <figure key={field}><figcaption>{label} · {quantity(samples[samples.length-1]?.[field],unit)}</figcaption><svg viewBox="0 0 300 56" role="img" aria-label={label+" trend, scale 0 to "+max+unit}><path d="M0 53H300" stroke="currentColor" opacity=".25"/><polyline fill="none" stroke="currentColor" strokeWidth="2" points={pts.map(p=>p.join(",")).join(" ")}/>{pts.length>0 && <circle cx={pts[pts.length-1][0]} cy={pts[pts.length-1][1]} r="2" fill="currentColor"/>}</svg><small>{new Date(start).toLocaleDateString()} · 0–{max}{unit}</small></figure>;
-    })}</section>;
+function Details({ state }: { state: DocumentData }) {
+  const sensors = [
+    ["ev_charge_limits_dc", "DC charge limit", "%"],
+    ["ev_estimated_current_charge_duration", "Charge remaining", " min"],
+    ["ev_battery_precondition_enabled", "Battery preconditioning"],
+    ["defrost_is_on", "Defrost"],
+    ["steering_wheel_heater_is_on", "Steering wheel heat"],
+    ["tire_pressure_all_warning_is_on", "Tire pressure warning"],
+    ["washer_fluid_warning_is_on", "Washer fluid warning"],
+    ["brake_fluid_warning_is_on", "Brake fluid warning"],
+    ["hood_is_open", "Hood"],
+    ["trunk_is_open", "Trunk"],
+    ["sunroof_is_open", "Sunroof"],
+    ...["front_left", "front_right", "back_left", "back_right"].flatMap(
+      (side) =>
+        ["door", "window"].map((part) => [
+          side + "_" + part + "_is_open",
+          side.replace("_", " ") + " " + part,
+        ]),
+    ),
+  ].filter(([key]) => state[key] != null);
+  if (!sensors.length) return null;
+  return (
+    <details>
+      <summary>
+        <ShieldCheck /> Vehicle details · {sensors.length} readings
+      </summary>
+      {sensors.map(([key, label, unit]) => (
+        <div className="niro-line" key={key}>
+          <span>{label}</span>
+          <b>
+            {unit
+              ? quantity(state[key], unit)
+              : key.endsWith("_open")
+                ? flag(state[key], "Open", "Closed")
+                : flag(state[key], "On", "Off")}
+          </b>
+        </div>
+      ))}
+    </details>
+  );
 }
 
-function Controls({email}:{email:string}) {
-  const [temp,setTemp]=useState(21);
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState("");
-  const [commands,setCommands]=useState<DocumentData[]>([]);
-  useEffect(()=>onSnapshot(query(collection(db,"ev_commands"),orderBy("created_at","desc"),limit(5)),s=>setCommands(s.docs.map(d=>({...d.data(),id:d.id}))),()=>setError("Could not load command status.")),[]);
-  async function submit(action:Action) {
-    const warning=action==="force"?"This wakes the vehicle and uses its 12V battery. ":"";
-    if (!confirm(warning+"Queue "+labels[action]+(action==="climate"?" at "+temp+" °C":"")+"?")) return;
-    setBusy(true);setError("");
-    try {await addDoc(collection(db,"ev_commands"),{action,temperature:temp,requested_by:email,status:"pending",expires_at:Timestamp.fromMillis(Date.now()+15*60000),created_at:serverTimestamp()});}
-    catch {setError("Command could not be queued. Check access and connectivity.")}
-    finally {setBusy(false)}
+function Trips({ trips }: { trips: DocumentData[] }) {
+  const totals = (key: string) =>
+    trips.reduce((total, t) => total + (t[key] ?? 0), 0);
+  const complete = (key: string) =>
+    trips.every((t) => typeof t[key] === "number");
+  const km = totals("distance");
+  const parts = [
+    ["engine_consumption", "Driving"],
+    ["climate_consumption", "Climate"],
+    ["onboard_electronics_consumption", "Accessories"],
+    ["battery_care_consumption", "Battery care"],
+  ].filter(([key]) => complete(key));
+  const total = parts.reduce((sum, [key]) => sum + totals(key), 0);
+  return (
+    <section>
+      <h2>
+        <Zap /> Trip energy
+      </h2>
+      {!trips.length ? (
+        <p>Waiting for Kia to report trip energy.</p>
+      ) : (
+        <>
+          <p>
+            {trips.length} recent Kia records ·{" "}
+            {trips[trips.length - 1].start.slice(0, 10)} to{" "}
+            {trips[0].start.slice(0, 10)}
+          </p>
+          {complete("distance") && km > 0 && complete("total_consumed") && (
+            <h3>
+              {quantity(totals("total_consumed") / 10 / km, " kWh/100 km")} over{" "}
+              {quantity(km, " km")}
+            </h3>
+          )}
+          {complete("regenerated_energy") && (
+            <p>
+              {quantity(totals("regenerated_energy") / 1000, " kWh")} recovered
+              through braking
+            </p>
+          )}
+          {total > 0 &&
+            parts.map(([key, label]) => (
+              <div key={key}>
+                <div className="niro-line">
+                  {label}
+                  <b>{quantity(totals(key) / 1000, " kWh")}</b>
+                </div>
+                <div className="niro-bar">
+                  <i style={{ width: (100 * totals(key)) / total + "%" }} />
+                </div>
+              </div>
+            ))}
+          <details>
+            <summary>Recent trips</summary>
+            {trips.map((t, i) => (
+              <div className="niro-line" key={i}>
+                {t.start.slice(5, 16).replace("T", " ")}
+                <b>
+                  {quantity(t.distance, " km")} ·{" "}
+                  {quantity(
+                    t.total_consumed == null ? null : t.total_consumed / 1000,
+                    " kWh",
+                  )}
+                </b>
+              </div>
+            ))}
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+const metrics = [
+  ["ev_battery_percentage", "Charge", "%"],
+  ["ev_driving_range", "Range", " km"],
+  ["car_battery_percentage", "12V", "%"],
+  ["odometer", "Odometer", " km"],
+];
+function History({ now }: { now: number }) {
+  const [days, setDays] = useState(7);
+  const [metric, setMetric] = useState(0);
+  const [rows, setRows] = useState<DocumentData[]>([]);
+  const [error, setError] = useState("");
+  const [field, label, unit] = metrics[metric];
+  useEffect(
+    () =>
+      onSnapshot(
+        query(
+          collection(db, "ev_history"),
+          orderBy("polled_at", "desc"),
+          limit(2000),
+        ),
+        (snap) => setRows(snap.docs.map((d) => d.data()).reverse()),
+        () => setError("History unavailable."),
+      ),
+    [],
+  );
+  const end = Math.max(now, rows[rows.length - 1]?.polled_at.toMillis() ?? 0);
+  const start = end - days * 86400000;
+  const period = rows.filter((r) => r.polled_at.toMillis() >= start);
+  const samples = period.filter((r) => Number.isFinite(r[field]));
+  const values = samples.map((r) => r[field]);
+  const low = Math.min(...values),
+    high = Math.max(...values);
+  const pts = samples.map((r) => [
+    4 + (292 * (r.polled_at.toMillis() - start)) / (end - start),
+    high === low ? 45 : 82 - (74 * (r[field] - low)) / (high - low),
+  ]);
+  const distance = period.map((r) => r.odometer).filter(Number.isFinite);
+  const delta = values[values.length - 1] - values[0];
+  const date = (time: number) =>
+    new Date(time).toLocaleString("en-CA", {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  return (
+    <section>
+      <div className="niro-line">
+        <h2>
+          <ChartLine /> Trends
+        </h2>
+        <select
+          aria-label="History period"
+          value={days}
+          onChange={(e) => setDays(Number(e.target.value))}
+        >
+          <option value={1}>24 hours</option>
+          <option value={7}>7 days</option>
+          <option value={30}>30 days</option>
+        </select>
+      </div>
+      <div className="niro-tabs">
+        {metrics.map(([, title], i) => (
+          <button
+            key={title}
+            aria-pressed={metric === i}
+            onClick={() => setMetric(i)}
+          >
+            {title}
+          </button>
+        ))}
+      </div>
+      {error || samples.length < 2 ? (
+        <p>{error || "Your trend will appear after two readings."}</p>
+      ) : (
+        <>
+          <h3>
+            {quantity(values[values.length - 1], unit)} · {delta > 0 ? "+" : ""}
+            {quantity(delta, unit === "%" ? " pts" : unit)}
+          </h3>
+          <small>
+            {samples.length} polls · Low {quantity(low, unit)} · High{" "}
+            {quantity(high, unit)}
+          </small>
+          <figure>
+            <svg viewBox="0 0 300 90" role="img" aria-label={label + " trend"}>
+              <path
+                d="M4 8H296M4 45H296M4 82H296"
+                stroke="currentColor"
+                opacity=".18"
+              />
+              <polyline
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                points={pts.map((p) => p.join(",")).join(" ")}
+              />
+              {pts.map(([x, y], i) => (
+                <circle
+                  key={i}
+                  cx={x}
+                  cy={y}
+                  r={i === pts.length - 1 ? 3 : 1.5}
+                  fill="currentColor"
+                >
+                  <title>
+                    {date(samples[i].polled_at.toMillis())} ·{" "}
+                    {quantity(values[i], unit)}
+                  </title>
+                </circle>
+              ))}
+            </svg>
+            <figcaption className="niro-line">
+              {date(start)}
+              <span>{date(end)}</span>
+            </figcaption>
+          </figure>
+          {distance.length > 1 && (
+            <p>
+              <Route />{" "}
+              {quantity(distance[distance.length - 1] - distance[0], " km")}{" "}
+              driven between odometer readings
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Controls({ email, enabled }: { email: string; enabled: boolean }) {
+  const [temp, setTemp] = useState(21);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [commands, setCommands] = useState<DocumentData[]>([]);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(
+          collection(db, "ev_commands"),
+          orderBy("created_at", "desc"),
+          limit(5),
+        ),
+        (s) => setCommands(s.docs.map((d) => ({ ...d.data(), id: d.id }))),
+        () => setError("Could not load command status."),
+      ),
+    [],
+  );
+  async function submit(action: Action) {
+    const warning =
+      action === "force"
+        ? "This wakes the vehicle and uses its 12V battery. "
+        : "";
+    if (
+      !confirm(
+        warning +
+          "Queue " +
+          labels[action] +
+          (action === "climate" ? " at " + temp + " °C" : "") +
+          "?",
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    try {
+      await addDoc(collection(db, "ev_commands"), {
+        action,
+        temperature: temp,
+        requested_by: email,
+        status: "pending",
+        expires_at: Timestamp.fromMillis(Date.now() + 15 * 60000),
+        created_at: serverTimestamp(),
+      });
+    } catch {
+      setError("Command could not be queued. Check access and connectivity.");
+    } finally {
+      setBusy(false);
+    }
   }
-  return <section><h2>Vehicle controls</h2><label>Cabin temperature <select value={temp} onChange={e=>setTemp(Number(e.target.value))}>{[20,21,22].map(n=><option key={n} value={n}>{n} °C</option>)}</select></label>
-    <div className="niro-controls">{(Object.keys(labels) as Action[]).map(action=><button key={action} disabled={busy || !navigator.onLine} onClick={()=>submit(action)}>{labels[action]}</button>)}</div>
-    <p>After queuing, open GitHub Actions and run <b>process_queue</b> within 15 minutes. <a href="https://github.com/nzrinyi/flexspace/actions/workflows/poll-ev.yml" target="_blank" rel="noreferrer">Open workflow ↗</a></p>
-    {error && <p role="alert">{error}</p>}<ul aria-live="polite">{commands.map(c=><li key={c.id}>{labels[c.action as Action]} · {c.status}{c.message && " — "+c.message}</li>)}</ul></section>;
+  const icons = {
+    lock: Lock,
+    unlock: Unlock,
+    charge_start: Zap,
+    charge_stop: CircleStop,
+    climate: Thermometer,
+    force: RefreshCw,
+  };
+  function button(action: Action) {
+    const Icon = icons[action];
+    return (
+      <button
+        disabled={!enabled || busy || !navigator.onLine}
+        onClick={() => submit(action)}
+      >
+        <Icon />
+        {labels[action]}
+      </button>
+    );
+  }
+  return (
+    <details open={enabled}>
+      <summary>
+        <Car /> Vehicle controls · {enabled ? "Available" : "Read only"}
+      </summary>
+      {!enabled && (
+        <p>
+          Kia supplied a partial VIN. Use Kia Connect for remote controls until
+          a full VIN is available.
+        </p>
+      )}
+      <h3>Doors</h3>
+      <div className="niro-controls">
+        {button("lock")}
+        {button("unlock")}
+      </div>
+      <h3>Charging</h3>
+      <div className="niro-controls">
+        {button("charge_start")}
+        {button("charge_stop")}
+      </div>
+      <h3>Climate</h3>
+      <div className="niro-controls">
+        <select
+          disabled={!enabled}
+          aria-label="Cabin temperature"
+          value={temp}
+          onChange={(e) => setTemp(Number(e.target.value))}
+        >
+          {[20, 21, 22].map((n) => (
+            <option key={n} value={n}>
+              {n} °C
+            </option>
+          ))}
+        </select>
+        {button("climate")}
+      </div>
+      <h3>Vehicle status</h3>
+      {button("force")}
+      {enabled && (
+        <p>
+          Run <b>process_queue</b> within 15 minutes.{" "}
+          <a
+            href="https://github.com/nzrinyi/flexspace/actions/workflows/poll-ev.yml"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open workflow ↗
+          </a>
+        </p>
+      )}
+      {commands.length > 0 && (
+        <h3>
+          <Clock /> Recent requests
+        </h3>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <ul aria-live="polite">
+        {commands.map((c) => (
+          <li key={c.id}>
+            {labels[c.action as Action]} · {c.status}
+            {c.message && " — " + c.message}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 }

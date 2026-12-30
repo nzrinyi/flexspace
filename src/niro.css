@@ -1,3 +1,243 @@
-.niro{max-width:920px;margin:auto;padding:24px;color:#143b3c;font:16px/1.5 system-ui}.niro header{background:linear-gradient(115deg,#102d35,#24665f);color:white;border-radius:24px;padding:28px;margin:20px 0}.niro h1{font-size:clamp(40px,8vw,74px);margin:0}.niro section,.niro article{padding:20px;background:#f1f8f5;border:1px solid #cbded7;border-radius:16px}.niro fieldset{display:grid;gap:12px;border:0;padding:0}.niro label,.niro article{display:grid;gap:4px}.niro input,.niro button{font:inherit;padding:10px;border:1px solid #aac4b9;border-radius:10px}.niro button{background:white;cursor:pointer}.niro-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.niro article strong{font-size:24px;overflow-wrap:anywhere}
-.niro section{margin:16px 0}.niro h2,.niro figure{margin:0 0 10px}.niro figure{margin-top:18px}.niro figure svg{width:100%;max-height:110px;color:#228875}.niro .niro-power h2{font-size:3.5rem}.niro-meter{height:12px;border-radius:8px;background:#b8cbc6;position:relative}.niro-meter i{display:block;height:100%;border-radius:8px;background:#228875}.niro-meter:after{content:"";position:absolute;left:80%;top:-4px;height:20px;border-left:2px solid currentColor}.niro-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.niro select{padding:8px;max-width:14em;font:inherit}.niro mark{background:#ffe3a1;color:#4d3506;padding:4px 8px;border-radius:8px}
-@media(prefers-color-scheme:dark){.niro{background:#102527;color:#e0eeea;min-height:100vh}.niro section,.niro article{background:#193437;border-color:#365454}.niro button,.niro select{background:#294a48;color:white}.niro a{color:#9ee3ca}}
+.niro {
+  max-width: 920px;
+  margin: auto;
+  padding: 24px;
+  color: #143b3c;
+  font: 16px/1.5 system-ui;
+}
+.niro header {
+  background: linear-gradient(115deg, #102d35, #24665f);
+  color: white;
+  border-radius: 24px;
+  padding: 28px;
+  margin: 20px 0;
+}
+.niro h1 {
+  font-size: clamp(40px, 8vw, 74px);
+  margin: 0;
+}
+.niro section,
+.niro article {
+  padding: 20px;
+  background: #f1f8f5;
+  border: 1px solid #cbded7;
+  border-radius: 16px;
+}
+.niro fieldset {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+}
+.niro label,
+.niro article {
+  display: grid;
+  gap: 4px;
+}
+.niro input,
+.niro button {
+  font: inherit;
+  padding: 10px;
+  border: 1px solid #aac4b9;
+  border-radius: 10px;
+}
+.niro button {
+  background: white;
+  cursor: pointer;
+}
+.niro-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.niro article strong {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+.niro section {
+  margin: 16px 0;
+}
+.niro h2,
+.niro figure {
+  margin: 0 0 10px;
+}
+.niro figure {
+  margin-top: 18px;
+}
+.niro figure svg {
+  width: 100%;
+  max-height: 110px;
+  color: #228875;
+}
+.niro .niro-power h2 {
+  font-size: 3.5rem;
+}
+.niro-meter {
+  height: 12px;
+  border-radius: 8px;
+  background: #b8cbc6;
+  position: relative;
+}
+.niro-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: #228875;
+}
+.niro-meter:after {
+  content: "";
+  position: absolute;
+  left: 80%;
+  top: -4px;
+  height: 20px;
+  border-left: 2px solid currentColor;
+}
+.niro-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.niro select {
+  padding: 8px;
+  max-width: 14em;
+  font: inherit;
+}
+.niro mark {
+  background: #ffe3a1;
+  color: #4d3506;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  .niro {
+    background: #102527;
+    color: #e0eeea;
+    min-height: 100vh;
+  }
+  .niro section,
+  .niro article {
+    background: #193437;
+    border-color: #365454;
+  }
+  .niro button,
+  .niro select {
+    background: #294a48;
+    color: white;
+  }
+  .niro a {
+    color: #9ee3ca;
+  }
+}
+.niro svg.lucide {
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.24em;
+  margin-right: 5px;
+  color: #218473;
+}
+.niro header svg.lucide {
+  color: #acf5d9;
+}
+.niro details {
+  padding: 16px;
+  border: 1px solid #8aaba977;
+  border-radius: 16px;
+  margin: 12px 0;
+}
+.niro summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.niro-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  font-size: 0.9rem;
+  flex-wrap: wrap;
+}
+.niro-line span:first-letter {
+  text-transform: uppercase;
+}
+.niro-bar {
+  background: #83b7a938;
+  height: 7px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.niro-bar i {
+  display: block;
+  height: 100%;
+  background: #299e89;
+}
+.niro-controls,
+.niro-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.niro button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.niro-tabs button[aria-pressed="true"] {
+  background: #126455;
+  color: white;
+}
+.niro h2 {
+  font-size: 1.25rem;
+}
+.niro h3 {
+  font-size: 1rem;
+  margin-bottom: 6px;
+}
+.niro figure {
+  margin: 12px 0;
+}
+.niro figure svg {
+  max-height: 200px;
+}
+.niro figcaption {
+  font-size: 0.72rem;
+}
+@media (min-width: 540px) {
+  .niro-tabs {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 540px) {
+  .niro {
+    padding: 14px;
+  }
+  .niro-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .niro article {
+    padding: 13px;
+  }
+  .niro article strong {
+    font-size: 1.1rem;
+  }
+  .niro section {
+    padding: 15px;
+  }
+  .niro header {
+    padding: 20px;
+    margin: 12px 0;
+  }
+  .niro header p {
+    margin: 0;
+  }
+  .niro-controls button {
+    font-size: 0.9rem;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .niro svg.lucide,
+  .niro figure svg {
+    color: #89e0c3;
+  }
+}
