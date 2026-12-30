@@ -343,3 +343,6 @@ body:has(.niro[data-theme="Dark"]) {
   height: 12px;
   margin-right: 6px;
 }
+.niro-costs{width:100%;border-collapse:collapse;font-size:.93rem;font-variant-numeric:tabular-nums}
+.niro-costs td,.niro-costs th{padding:8px 3px;text-align:right;border-bottom:1px solid var(--edge)}
+.niro-costs td{white-space:nowrap}.niro-costs th:first-child{text-align:left}

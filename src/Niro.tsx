@@ -333,6 +333,7 @@ function Vehicle({ email }: { email: string }) {
         </p>
       )}
       {state.last_error && <p role="alert">{state.last_error}</p>}
+      <NiroCharging charge={charge ?? null} />
       <div className="niro-grid">
         {[
           [
@@ -365,7 +366,6 @@ function Vehicle({ email }: { email: string }) {
         })}
       </div>
       <Details state={state} />
-      <NiroCharging charge={charge ?? null} />
       {state.full_vin ? (
         <Controls email={email} enabled />
       ) : (

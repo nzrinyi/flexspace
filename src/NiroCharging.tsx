@@ -42,7 +42,7 @@ export function NiroCharging({ charge }: { charge: number | null }) {
   const [override, setOverride] = useState<string | null>(null);
   const [target, setTarget] = useState("80");
   const [rate, setRate] = useState(".54");
-  const start = override ?? (charge == null ? "" : String(charge));
+  const start = override ?? (charge == null ? "40" : String(charge));
   const valid =
     start !== "" &&
     target !== "" &&
@@ -53,10 +53,11 @@ export function NiroCharging({ charge }: { charge: number | null }) {
   const gain = Math.max(0, +target - +start);
   const energy = (batteryKwh * gain) / 100;
   return (
-    <details>
-      <summary>
-        <PlugZap /> Charging planner
-      </summary>
+    <section id="charging-comparison">
+      <h2>
+        <PlugZap /> Charging time and cost
+      </h2>
+      {charge == null && override === null && <p>Using a 40% example until a vehicle reading is available.</p>}
       <div className="niro-controls">
         <label>
           Starting charge (%)
@@ -86,11 +87,11 @@ export function NiroCharging({ charge }: { charge: number | null }) {
       )}
       {!valid ? (
         <p>Enter percentages between 0 and 100.</p>
-      ) : !gain ? (
-        <p>Target already reached · 0 min · $0.00</p>
+
       ) : (
         <>
-          <p>About {energy.toFixed(1)} kWh to add to the battery.</p>
+          {gain ? <p>About {energy.toFixed(1)} kWh to add to the battery.</p> : <p>Target already reached. <button onClick={()=>{setOverride("40");setTarget("80")}}>Compare 40% to 80%</button></p>}
+          <table className="niro-costs"><thead><tr><th>Station</th><th>Time</th><th>Cost (CAD)</th></tr></thead><tbody>
           {stations.map((s) => {
             const dc = s.power >= 50;
             const delivered = energy / (dc ? 0.95 : 0.9);
@@ -107,18 +108,21 @@ export function NiroCharging({ charge }: { charge: number | null }) {
                   ? hours * 60 * Number(rate)
                   : delivered * s.rate;
             return (
-              <article key={s.name}>
-                <small>{s.address}</small>
-                <b>{s.name}</b>
-                <strong>
+              <tr key={s.name}>
+                
+                <th scope="row">{s.name}</th>
+                <td>
                   ≈{" "}
                   {Math.floor(minutes / 60) > 0
                     ? Math.floor(minutes / 60) + " h "
                     : ""}
-                  {minutes % 60} min · ${cost.toFixed(2)}
-                </strong>
-                <small>{s.tariff}</small>
-                {s.unit === "minute" && (
+                  {minutes % 60} min</td><td>${cost.toFixed(2)}
+                </td>
+</tr>
+            );
+          })}
+          </tbody></table>
+          <details><summary>Rates and assumptions</summary>{stations.map(s=><p key={s.name}><b>{s.name}</b> · {s.address}<br/>{s.tariff}</p>)}                
                   <label>
                     McArthur pricing assumption
                     <select
@@ -131,19 +135,16 @@ export function NiroCharging({ charge }: { charge: number | null }) {
                       <option value=".10">$0.10/min · other listed rate</option>
                     </select>
                   </label>
-                )}
-              </article>
-            );
-          })}
-          <small>
+
+<small>
             CAD estimates from your station screenshots, before any taxes or
             idle time. Assumes 64.8 kWh usable, 90% AC and 95% DC efficiency. DC
             assumes 60 kW average below 80% and 25 kW above. Battery temperature
             and shared power can change the time. Confirm pricing at the
             charger.
-          </small>
+          </small></details>
         </>
       )}
-    </details>
+    </section>
   );
 }
