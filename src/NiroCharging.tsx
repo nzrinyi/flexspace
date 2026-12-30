@@ -1,3 +1,4 @@
+import { Help } from "./NiroLayout";
 import { useState } from "react";
 import { PlugZap } from "lucide-react";
 
@@ -55,10 +56,19 @@ export function NiroCharging({ charge }: { charge: number | null }) {
   return (
     <section id="charging-comparison">
       <h2>
-        <PlugZap /> Charging time and cost
+        <PlugZap /> Charging time and cost{" "}
+        <Help label="About charging estimates">
+          Estimated from station rates and your selected charge levels. Charging
+          speed depends on battery temperature and available power.
+        </Help>
       </h2>
       {charge == null && override === null && (
-        <p>Using a 40% example until a vehicle reading is available.</p>
+        <p>
+          Example charge{" "}
+          <Help label="About example charge">
+            Using 40% until a vehicle reading is available.
+          </Help>
+        </p>
       )}
       <div className="niro-controls">
         <label>

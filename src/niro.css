@@ -385,3 +385,102 @@ body:has(.niro[data-theme="Dark"]) {
 .niro [role="tabpanel"] [hidden] {
   display: none;
 }
+.niro .niro-info {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 4px;
+  background: transparent;
+  border: 0;
+}
+.niro .niro-info svg,
+.niro-editor button svg {
+  margin: 0;
+}
+.niro-tooltip {
+  position: fixed;
+  z-index: 1000;
+  width: max-content;
+  inline-size: min(280px, 85vw);
+  box-sizing: border-box;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 12px;
+  font: normal 14px/1.45 system-ui;
+  box-shadow: 0 4px 18px #0003;
+}
+.niro-editbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0;
+}
+.niro-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  gap: 8px;
+}
+.niro-tile-grid > div {
+  min-width: 0;
+}
+.niro-tile-grid > .wide {
+  grid-column: 1/-1;
+}
+.niro-tile-grid section {
+  margin: 0;
+}
+.niro-editor {
+  display: grid;
+  gap: 6px;
+}
+.niro-editor > div {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--panel);
+  padding: 4px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.niro-editor b {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.niro-editor > div[data-over="true"] {
+  outline: 2px solid var(--accent);
+}
+.niro-editor button {
+  min-height: 44px;
+  min-width: 40px;
+  padding: 6px;
+}
+.niro-grip {
+  touch-action: none;
+  cursor: grab !important;
+}
+@media (max-width: 540px) {
+  .niro-tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .niro-settings select,
+  .niro input,
+  .niro select {
+    font-size: 16px;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .niro-navigation button {
+    min-height: 44px;
+  }
+  .niro-costs {
+    font-size: 0.85rem;
+  }
+  .niro-toolbar {
+    gap: 6px;
+  }
+}

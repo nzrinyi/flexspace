@@ -1,3 +1,4 @@
+import { Help, TileLayout } from "./NiroLayout";
 import { NiroCharging } from "./NiroCharging";
 import {
   Settings,
@@ -325,7 +326,11 @@ function Vehicle({ email }: { email: string }) {
         <div hidden={page !== "Overview"}>
           <p>
             Car reported {ottawa(state.last_updated_at)} · Checked{" "}
-            {ottawa(state.polled_at)}
+            {ottawa(state.polled_at)}{" "}
+            <Help label="About update times">
+              Car reported is the vehicle timestamp. Checked is the most recent
+              successful cached sync.
+            </Help>
           </p>
           {state.drive_delta > 0 && (
             <p>
@@ -333,29 +338,14 @@ function Vehicle({ email }: { email: string }) {
               readings · {ottawa(state.drive_at)}
             </p>
           )}
-          <section className="niro-power">
-            <small>
-              <BatteryCharging /> Traction battery
-            </small>
-            <h2>{quantity(charge, "%")}</h2>
-            <div className="niro-meter">
-              <i
-                style={{ width: Math.max(0, Math.min(100, charge ?? 0)) + "%" }}
-              />
-            </div>
-            <p>
-              80% daily target · AC limit{" "}
-              {quantity(state.ev_target_range_charge_AC, "%")}
-            </p>
-            <strong>
-              <Route /> {quantity(state.ev_driving_range, " km")} estimated
-              range
-            </strong>
-          </section>
 
           {Object.keys(state.retained ?? {}).length > 0 && (
             <p role="status">
-              Kia supplied a partial update. Last known readings:{" "}
+              Last known readings{" "}
+              <Help label="About retained readings">
+                Kia supplied a partial update. These values come from the last
+                available vehicle report.
+              </Help>{" "}
               {Object.entries({
                 ev_battery_percentage: "battery",
                 ev_driving_range: "range",
@@ -373,41 +363,82 @@ function Vehicle({ email }: { email: string }) {
             </p>
           )}
           {state.last_error && <p role="alert">{state.last_error}</p>}
-          <NiroCharging charge={charge ?? null} />
-          <div className="niro-grid">
-            {[
-              [
-                "Charge port",
-                flag(state.ev_battery_is_plugged_in, "Plugged in", "Unplugged"),
-              ],
-              [
-                "Charging",
-                flag(state.ev_battery_is_charging, "Charging", "Idle"),
-              ],
-              [
-                "12V auxiliary battery",
-                quantity(state.car_battery_percentage, "%"),
-              ],
-              ["Doors", flag(state.is_locked, "Locked", "Unlocked")],
-              ["Cabin climate", flag(state.air_control_is_on, "On", "Off")],
-              ["Odometer", quantity(state.odometer, " km")],
-            ].map(([label, value], index) => {
-              const Icon = icons[index];
-              return (
-                <article key={label}>
-                  <small>
-                    <Icon /> {label}
-                  </small>
-                  <strong>{value}</strong>
-                  {label.startsWith("12V") &&
-                    typeof state.car_battery_percentage === "number" &&
-                    state.car_battery_percentage < 50 && (
-                      <mark>Low auxiliary charge</mark>
-                    )}
-                </article>
-              );
-            })}
-          </div>
+          <TileLayout
+            user={email}
+            tiles={[
+              {
+                name: "Traction battery",
+                wide: true,
+                content: (
+                  <section className="niro-power">
+                    <small>
+                      <BatteryCharging /> Traction battery
+                    </small>
+                    <h2>{quantity(charge, "%")}</h2>
+                    <div className="niro-meter">
+                      <i
+                        style={{
+                          width: Math.max(0, Math.min(100, charge ?? 0)) + "%",
+                        }}
+                      />
+                    </div>
+                    <p>
+                      80% daily target · AC limit{" "}
+                      {quantity(state.ev_target_range_charge_AC, "%")}
+                    </p>
+                    <strong>
+                      <Route /> {quantity(state.ev_driving_range, " km")}{" "}
+                      estimated range
+                    </strong>
+                  </section>
+                ),
+              },
+              {
+                name: "Charging comparison",
+                wide: true,
+                content: <NiroCharging charge={charge ?? null} />,
+              },
+              ...[
+                [
+                  "Charge port",
+                  flag(
+                    state.ev_battery_is_plugged_in,
+                    "Plugged in",
+                    "Unplugged",
+                  ),
+                ],
+                [
+                  "Charging",
+                  flag(state.ev_battery_is_charging, "Charging", "Idle"),
+                ],
+                [
+                  "12V auxiliary battery",
+                  quantity(state.car_battery_percentage, "%"),
+                ],
+                ["Doors", flag(state.is_locked, "Locked", "Unlocked")],
+                ["Cabin climate", flag(state.air_control_is_on, "On", "Off")],
+                ["Odometer", quantity(state.odometer, " km")],
+              ].map(([label, value], index) => {
+                const Icon = icons[index];
+                return {
+                  name: label,
+                  content: (
+                    <article key={label}>
+                      <small>
+                        <Icon /> {label}
+                      </small>
+                      <strong>{value}</strong>
+                      {label.startsWith("12V") &&
+                        typeof state.car_battery_percentage === "number" &&
+                        state.car_battery_percentage < 50 && (
+                          <mark>Low auxiliary charge</mark>
+                        )}
+                    </article>
+                  ),
+                };
+              }),
+            ]}
+          />
         </div>
         {page === "Vehicle" && (
           <>
@@ -419,10 +450,10 @@ function Vehicle({ email }: { email: string }) {
                 <h2>
                   <Car /> Remote controls
                 </h2>
-                <p>
+                <Help label="About remote controls">
                   Kia supplies a partial VIN for this car. Use Kia Connect for
                   doors, climate, and charging.
-                </p>
+                </Help>
                 <a
                   href="https://kiaconnect.ca/"
                   target="_blank"
@@ -803,7 +834,9 @@ function Controls({ email, enabled }: { email: string; enabled: boolean }) {
       {button("force")}
       {enabled && (
         <p>
-          Run <b>process_queue</b> within 15 minutes.{" "}
+          <Help label="How to send a queued command">
+            Run process_queue within 15 minutes.
+          </Help>{" "}
           <a
             href="https://github.com/nzrinyi/flexspace/actions/workflows/poll-ev.yml"
             target="_blank"
