@@ -1,7 +1,8 @@
 name: Niro EV telemetry
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '*/15 5-23 * * *'
+      timezone: America/Toronto
   workflow_dispatch:
     inputs:
       mode:
@@ -43,6 +44,11 @@ jobs:
           KIA_VIN: ${{ secrets.KIA_VIN }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.EV_FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
+          # GitHub may start a scheduled job after its intended slot.
+          if [[ "$GITHUB_EVENT_NAME" == schedule && "$(TZ=America/Toronto date +%H)" < "05" ]]; then
+            echo "Skipping cached poll during Ottawa quiet hours."
+            exit 0
+          fi
           if [[ "$MODE" == process_queue ]]; then
             python process_commands.py
           else
