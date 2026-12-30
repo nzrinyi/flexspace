@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import sys
+import re
 import time
 from hyundai_kia_connect_api.const import OTP_NOTIFY_TYPE
 from hyundai_kia_connect_api.exceptions import AuthenticationOTPRequired
@@ -69,6 +70,11 @@ def authenticate(manager, db, channel=None):
         device.set({"device_id": device_id})
 
 
+def normalize_vin(value):
+    clean = re.sub(r"[\s\u200b\ufeff-]", "", value or "").upper()
+    return clean if re.fullmatch(r"[A-HJ-NPR-Z0-9]{17}", clean) else None
+
+
 def connect(db, channel=None):
     # Library diagnostics may include raw provider responses.
     logging.getLogger("hyundai_kia_connect_api").setLevel(logging.CRITICAL)
@@ -78,10 +84,19 @@ def connect(db, channel=None):
     # as a side effect of a cached update. This dashboard never needs location.
     manager.api.get_location = lambda token, vehicle: {}
     authenticate(manager, db, channel)
-    vin = os.environ.get("KIA_VIN", "").strip().upper()
-    matches = [v for v in manager.vehicles.values() if vin and (getattr(v, "VIN", "") or "").upper() == vin]
-    if len(matches) != 1:
-        raise SetupError("Check KIA_VIN and the vehicles enrolled in Kia Connect Canada.")
+    vin = normalize_vin(os.environ.get("KIA_VIN"))
+    vehicles = list(manager.vehicles.values())
+    if not vehicles:
+        raise SetupError("Kia returned no enrolled vehicles.")
+    if not vin:
+        raise SetupError("KIA_VIN is missing or has an invalid VIN format.")
+    matches = [v for v in vehicles if normalize_vin(getattr(v, "VIN", None)) == vin]
+    if not matches:
+        if any(not normalize_vin(getattr(v, "VIN", None)) for v in vehicles):
+            raise SetupError("Kia returned incomplete or masked VIN data. No exact match.")
+        raise SetupError("Kia returned full VINs but none match KIA_VIN.")
+    if len(matches) > 1:
+        raise SetupError("Kia returned duplicate matches for KIA_VIN.")
     for vehicle in manager.vehicles.values():
         if vehicle.id != matches[0].id:
             vehicle.enabled = False
@@ -143,7 +158,7 @@ def main():
         sync(db, manager, vehicle, "force" if args.mode == "force" else "cached")
     except Exception as error:
         message = diagnostic(stage, error)
-        print(message, file=sys.stderr)
+        print("::error::" + message, file=sys.stderr)
         if db:
             db.document("ev/latest").set({"last_error": message}, merge=True)
         return 1

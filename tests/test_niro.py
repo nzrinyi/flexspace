@@ -8,13 +8,13 @@ import poll_niro as poll
 
 class NiroTests(unittest.TestCase):
     def test_cached_run_selects_only_configured_vehicle_and_never_wakes_it(self):
-        vehicle = SimpleNamespace(id="niro", VIN="MATCH", enabled=True,
+        vehicle = SimpleNamespace(id="niro", VIN="TEST1234567890123", enabled=True,
                                   ev_battery_percentage=0, ev_driving_range=100,
                                   ev_driving_range_unit="mi", ev_charge_limits_ac=80)
         other = SimpleNamespace(id="other", VIN="OTHER", enabled=True)
         manager = Mock(vehicles={"niro": vehicle, "other": other})
         db = Mock()
-        with patch.dict("os.environ", KIA_USERNAME="test", KIA_PASSWORD="test", KIA_PIN="0000", KIA_VIN="MATCH"), \
+        with patch.dict("os.environ", KIA_USERNAME="test", KIA_PASSWORD="test", KIA_PIN="0000", KIA_VIN="TEST1234567890123"), \
                 patch.object(poll, "VehicleManager", return_value=manager), \
                 patch.object(poll, "database", return_value=db), patch("sys.argv", ["poll_niro.py"]):
             self.assertEqual(poll.main(), 0)
@@ -57,3 +57,8 @@ class NiroTests(unittest.TestCase):
         manager.verify_otp_and_complete_login.assert_called_once_with("012345")
         inbox.delete.assert_called_once()
         inbox.set.assert_called_with({"device_id": "device"})
+
+    def test_vin_formatting(self):
+        self.assertEqual(poll.normalize_vin("test-123 4567890123"), "TEST1234567890123")
+        self.assertIsNone(poll.normalize_vin("TEST****567890123"))
+        self.assertIsNone(poll.normalize_vin(None))
