@@ -141,7 +141,6 @@ export function freshness(time: number, now: number) {
   return minutes < 60
     ? "Updated " + minutes + " min ago"
     : (minutes >= 120 ? "Stale · " : "") +
-        "Last vehicle report " +
         Math.floor(minutes / 60) +
         " hr ago";
 }

@@ -13,8 +13,6 @@ import {
   ArrowDown,
   Minus,
   Plus,
-  Pencil,
-  Check,
 } from "lucide-react";
 
 export function Help({
@@ -101,7 +99,15 @@ export function Help({
 }
 
 type Tile = { name: string; content: ReactNode; wide?: boolean };
-export function TileLayout({ tiles, user }: { tiles: Tile[]; user: string }) {
+export function TileLayout({
+  tiles,
+  user,
+  edit,
+}: {
+  tiles: Tile[];
+  user: string;
+  edit: boolean;
+}) {
   const key = "niro-layout-v1-" + user;
   const [order, setOrder] = useState<string[]>(() => {
     try {
@@ -115,8 +121,7 @@ export function TileLayout({ tiles, user }: { tiles: Tile[]; user: string }) {
     } catch {}
     return tiles.map((t) => t.name);
   });
-  const [edit, setEdit] = useState(false),
-    [drag, setDrag] = useState(""),
+  const [drag, setDrag] = useState(""),
     [over, setOver] = useState("");
   useEffect(() => {
     try {
@@ -137,12 +142,6 @@ export function TileLayout({ tiles, user }: { tiles: Tile[]; user: string }) {
   }
   return (
     <>
-      <div className="niro-editbar">
-        <button aria-pressed={edit} onClick={() => setEdit(!edit)}>
-          {edit ? <Check /> : <Pencil />}
-          {edit ? "Done" : "Edit tiles"}
-        </button>
-      </div>
       {edit ? (
         <div className="niro-editor">
           {order.map((name, i) => (

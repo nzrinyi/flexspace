@@ -59,7 +59,7 @@ export function NiroCharging({
       }}
     >
       <summary>
-        <PlugZap /> Charging calculator <small>Time and cost</small>
+        <PlugZap /> Charging calculator
       </summary>
       {open && (
         <>

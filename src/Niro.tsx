@@ -7,6 +7,8 @@ import { Preferences, useGarage } from "./NiroPrefs";
 import { NiroCharging } from "./NiroCharging";
 import {
   Settings,
+  Pencil,
+  Check,
   X,
   BatteryCharging,
   Plug,
@@ -376,6 +378,7 @@ function Vehicle({
   const [feedback, report] = useState(""),
     [busy, working] = useState(false),
     [cached, cache] = useState(!navigator.onLine);
+  const [editing, setEditing] = useState(false);
   const nextCheck = useRef(0);
   async function refresh() {
     if (Date.now() < nextCheck.current) return;
@@ -496,22 +499,38 @@ function Vehicle({
       </div>
       <div role="tabpanel" id={"panel-" + page} aria-labelledby={"tab-" + page}>
         <div hidden={page !== "Overview"}>
-          <div className="niro-line">
-            <span>
-              {cached
-                ? "Offline cache · "
-                : state.poll_mode === "force"
-                  ? "Wake request · "
-                  : "Kia cache · "}
-              {freshness(millis(state.last_updated_at), now)}{" "}
-              <Help label="Reading details">
-                Vehicle report {ottawa(state.last_updated_at)}. Last backend
-                check {ottawa(state.last_attempt_at ?? state.polled_at)}. Last
-                successful retrieval {ottawa(state.polled_at)}. Scheduled checks
-                read Kia’s cached status. Refresh reads Firestore without waking
-                the vehicle.
-              </Help>
+          <div className="niro-statusbar">
+            <span className="niro-age">
+              {cached ? "Offline · " : ""}
+              {freshness(millis(state.last_updated_at), now)}
             </span>
+            <Help label="Reading details">
+              Vehicle report {ottawa(state.last_updated_at)}. Last backend check{" "}
+              {ottawa(state.last_attempt_at ?? state.polled_at)}. Last
+              successful retrieval {ottawa(state.polled_at)}. Refresh checks the
+              saved snapshot without waking the car.
+              {Object.keys(state.retained ?? {}).length > 0 && (
+                <>
+                  {" "}
+                  Last known readings:{" "}
+                  {Object.entries({
+                    ev_battery_percentage: "battery",
+                    ev_driving_range: "range",
+                    ev_battery_is_charging: "charging",
+                    ev_battery_is_plugged_in: "plug",
+                    ev_target_range_charge_AC: "AC limit",
+                  })
+                    .filter(([key]) => key in state.retained)
+                    .map(
+                      ([key, label]) =>
+                        label + " (" + age(state.retained[key], now) + ")",
+                    )
+                    .join(", ")}
+                  .
+                </>
+              )}
+            </Help>
+            <span className="niro-status-spacer" />
             <button
               id="niro-refresh"
               aria-label="Refresh saved snapshot"
@@ -520,37 +539,23 @@ function Vehicle({
             >
               <RefreshCw />
             </button>
+            <button
+              aria-label={editing ? "Finish editing tiles" : "Edit tiles"}
+              title={editing ? "Finish editing tiles" : "Edit tiles"}
+              aria-pressed={editing}
+              onClick={() => setEditing(!editing)}
+            >
+              {editing ? <Check /> : <Pencil />}
+            </button>
           </div>
           {(error || feedback || busy) && (
             <small role="status">
               {error || feedback || "Checking saved snapshot…"}
             </small>
           )}
-          {Object.keys(state.retained ?? {}).length > 0 && (
-            <p role="status">
-              Last known readings{" "}
-              <Help label="About retained readings">
-                Kia supplied a partial update. These values come from the last
-                available vehicle report.
-              </Help>{" "}
-              {Object.entries({
-                ev_battery_percentage: "battery",
-                ev_driving_range: "range",
-                ev_battery_is_charging: "charging",
-                ev_battery_is_plugged_in: "plug",
-                ev_target_range_charge_AC: "AC limit",
-              })
-                .filter(([key]) => key in state.retained)
-                .map(
-                  ([key, label]) =>
-                    label + " (" + age(state.retained[key], now) + ")",
-                )
-                .join(", ")}
-              .
-            </p>
-          )}
           {state.last_error && <p role="alert">{state.last_error}</p>}
           <TileLayout
+            edit={editing}
             user={email}
             tiles={[
               {
@@ -725,8 +730,7 @@ function Details({ state }: { state: DocumentData }) {
   return (
     <section>
       <h2>
-        <ShieldCheck /> Vehicle details ·{" "}
-        {sensors.filter(([k]) => state[k] != null).length} readings
+        <ShieldCheck /> Vehicle details
       </h2>
       {[
         "Security",
@@ -754,16 +758,24 @@ function Details({ state }: { state: DocumentData }) {
         );
         const known = rows.every(([k]) => typeof state[k] === "boolean");
         return (
-          <details key={group} open={danger || undefined}>
+          <details
+            className="niro-reading-group"
+            key={group}
+            open={danger || undefined}
+          >
             <summary>
-              {group}{" "}
-              {danger
-                ? "· Attention required"
-                : group === "Security" && known
-                  ? "· Locked and closed"
-                  : group === "Maintenance and warnings" && known
-                    ? "· No reported warnings"
-                    : ""}
+              <span>
+                {group === "Maintenance and warnings" ? "Maintenance" : group}
+              </span>
+              <small>
+                {danger
+                  ? "Attention required"
+                  : group === "Security" && known
+                    ? "Locked and closed"
+                    : group === "Maintenance and warnings" && known
+                      ? "No reported warnings"
+                      : ""}
+              </small>
             </summary>
             {rows.map(([key, label, unit]) => (
               <div className="niro-line" key={key}>

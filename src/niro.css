@@ -589,3 +589,89 @@ body:has(.niro[data-theme="Dark"]) {
 .niro .niro-calc small {
   font-weight: 400;
 }
+#root .niro .niro-toolbar :is(.flex-back, .niro-gear) {
+  background: var(--panel);
+  color: var(--accent);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+#root .niro .niro-toolbar button svg {
+  color: inherit;
+  margin: 0;
+}
+.niro-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+  margin: 4px 0;
+  font-size: 0.86rem;
+}
+.niro-status-spacer {
+  flex: 1;
+}
+.niro .niro-statusbar button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+}
+.niro .niro-statusbar button svg {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+}
+.niro .niro-statusbar button[aria-pressed="true"] {
+  background: var(--edge);
+}
+.niro details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.niro details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 2px;
+  min-height: 44px;
+  list-style: none;
+}
+.niro summary::-webkit-details-marker {
+  display: none;
+}
+.niro details > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 1.6px solid var(--accent);
+  border-bottom: 1.6px solid var(--accent);
+  transform: rotate(45deg);
+  margin: 0 5px 4px auto;
+  flex: none;
+}
+.niro details[open] > summary::after {
+  transform: rotate(225deg);
+  margin-bottom: -4px;
+}
+.niro .niro-reading-group {
+  border-top: 1px solid var(--edge);
+}
+.niro .niro-reading-group summary small {
+  font-weight: 400;
+  font-size: 0.76rem;
+}
+.niro .niro-reading-group .niro-line {
+  padding: 8px 6px;
+}
+.niro .niro-calc {
+  padding: 0 14px;
+}
+.niro .niro-calc[open] {
+  padding-bottom: 14px;
+}
