@@ -255,7 +255,7 @@ If cached login requires verification, open Firestore → Data and GitHub Action
 
 ### Flex Space vehicle companion v2
 
-Open **Niro EV** from the hub or visit `/niro/`. The refresh arrow reads the saved Firestore snapshot. The existing scheduled job polls Kia's cache every 15 minutes during Ottawa waking hours. A stale vehicle report can persist through a successful backend check. The visible age uses Kia’s report time. On a previously authorized tab, offline reloads can show a limited snapshot for up to 24 hours. Signing out clears that tab’s snapshot.
+Open **Niro EV** from the hub or visit `/niro/`. Settings → Data and refresh reads the saved Firestore snapshot. The existing scheduled job polls Kia's cache every 15 minutes during Ottawa waking hours. A stale vehicle report can persist through a successful backend check. The visible age uses Kia’s report time. On a previously authorized tab, offline reloads can show a limited snapshot for up to 24 hours. Signing out clears that tab’s snapshot.
 
 **Household settings.** Both allowlisted Google accounts share the target, preferred station and custom charger in `ev_config/preferences`. The four original public station tariffs remain available. Theme, colour, distance units, tab and layout preferences belong to the signed-in user on that browser. Existing appearance preferences seed the upgraded controls. A custom charger's power and price can be left blank until known.
 

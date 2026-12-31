@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { rememberOffline, offlineReading, forgetOffline } from "./niroCache";
 import { NiroAlerts } from "./NiroAlerts";
 import { Help, TileLayout } from "./NiroLayout";
@@ -176,6 +177,7 @@ export default function Niro({ back }: { back: () => void }) {
     return () =>
       navigator.serviceWorker.removeEventListener("controllerchange", changed);
   }, []);
+  const [refreshSlot,setRefreshSlot]=useState<HTMLDivElement|null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const uid = user?.uid;
   const [reportInfo, recordInfo] = useState<DocumentData | null>(null);
@@ -301,17 +303,7 @@ export default function Niro({ back }: { back: () => void }) {
                   </p>
                 </>
               )}
-              <button
-                onClick={() => {
-                  dialog.current?.close();
-                  document.getElementById("tab-Overview")?.click();
-                  requestAnimationFrame(() =>
-                    document.getElementById("niro-refresh")?.click(),
-                  );
-                }}
-              >
-                Check saved snapshot
-              </button>
+              <div ref={setRefreshSlot} />
             </details>
             <NiroAlerts db={db} uid={user.uid} />
             <h3>Account</h3>
@@ -337,6 +329,7 @@ export default function Niro({ back }: { back: () => void }) {
             uid={user.uid}
             email={user.email ?? ""}
             garage={garage}
+            refreshSlot={refreshSlot}
             recordInfo={recordInfo}
           />
         </>
@@ -360,10 +353,11 @@ function Vehicle({
   email,
   garage,
   uid,
-  recordInfo,
+  recordInfo, refreshSlot,
 }: {
   email: string;
   uid: string;
+  refreshSlot: HTMLDivElement|null;
   recordInfo: (data: DocumentData | null) => void;
   garage: ReturnType<typeof useGarage>;
 }) {
@@ -531,14 +525,7 @@ function Vehicle({
               )}
             </Help>
             <span className="niro-status-spacer" />
-            <button
-              id="niro-refresh"
-              aria-label="Refresh saved snapshot"
-              disabled={busy || Date.now() < nextCheck.current}
-              onClick={refresh}
-            >
-              <RefreshCw />
-            </button>
+
             <button
               aria-label={editing ? "Finish editing tiles" : "Edit tiles"}
               title={editing ? "Finish editing tiles" : "Edit tiles"}
@@ -548,11 +535,13 @@ function Vehicle({
               {editing ? <Check /> : <Pencil />}
             </button>
           </div>
-          {(error || feedback || busy) && (
-            <small role="status">
-              {error || feedback || "Checking saved snapshot…"}
-            </small>
-          )}
+          {error && <small role="status">{error}</small>}
+          {refreshSlot && createPortal(<>
+            <button className="niro-refresh-action" disabled={busy || Date.now()<nextCheck.current} onClick={refresh}>
+              <RefreshCw size={18} aria-hidden="true"/>Check saved snapshot
+            </button>
+            <small role="status">{busy?"Checking saved snapshot…":feedback}</small>
+          </>,refreshSlot)}
           {state.last_error && <p role="alert">{state.last_error}</p>}
           <TileLayout
             edit={editing}

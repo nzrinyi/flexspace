@@ -675,3 +675,6 @@ body:has(.niro[data-theme="Dark"]) {
 .niro .niro-calc[open] {
   padding-bottom: 14px;
 }
+.niro-settings .niro-refresh-action { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; }
+.niro-settings .niro-refresh-action svg { display:block; flex:none; margin:0; }
+.niro-refresh-action + small {display:block}
