@@ -1,4 +1,9 @@
+import { rememberOffline, offlineReading, forgetOffline } from "./niroCache";
+import { NiroAlerts } from "./NiroAlerts";
 import { Help, TileLayout } from "./NiroLayout";
+import { Records } from "./NiroRecords";
+import { freshness, millis } from "./niroModel";
+import { Preferences, useGarage } from "./NiroPrefs";
 import { NiroCharging } from "./NiroCharging";
 import {
   Settings,
@@ -11,7 +16,6 @@ import {
   Wind,
   Route,
   Car,
-  ChartLine,
   Zap,
   RefreshCw,
   Thermometer,
@@ -35,6 +39,7 @@ import {
   collection,
   doc,
   getFirestore,
+  getDocFromServer,
   limit,
   onSnapshot,
   orderBy,
@@ -64,11 +69,11 @@ const labels = {
 };
 type Action = keyof typeof labels;
 const quantity = (v: unknown, unit: string) =>
-  typeof v === "number"
+  typeof v === "number" && Number.isFinite(v)
     ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) + unit
     : "Unavailable";
 const flag = (v: unknown, yes: string, no: string) =>
-  v == null ? "Unavailable" : v ? yes : no;
+  v === true || v === 1 ? yes : v === false || v === 0 ? no : "Unavailable";
 function ottawa(t?: Timestamp) {
   return (
     t?.toDate().toLocaleString("en-CA", {
@@ -158,13 +163,39 @@ export default function Niro({ back }: { back: () => void }) {
         "Teal",
       ) as keyof typeof accents,
   );
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [updated, update] = useState(false);
   useEffect(() => {
-    try {
-      localStorage.setItem("niro-theme", theme);
-      localStorage.setItem("niro-accent", accent);
-    } catch {}
-  }, [theme, accent]);
+    if (!("serviceWorker" in navigator)) return;
+    const had = !!navigator.serviceWorker.controller;
+    const changed = () => {
+      if (had) update(true);
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", changed);
+    return () =>
+      navigator.serviceWorker.removeEventListener("controllerchange", changed);
+  }, []);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const uid = user?.uid;
+  const [reportInfo, recordInfo] = useState<DocumentData | null>(null);
+  const garage = useGarage(db, uid);
+  useEffect(() => {
+    if (uid) {
+      setTheme(
+        savedPreference(
+          uid + "-theme",
+          ["System", "Light", "Dark"],
+          savedPreference("theme", ["System", "Light", "Dark"], "System"),
+        ),
+      );
+      setAccent(
+        savedPreference(
+          uid + "-accent",
+          Object.keys(accents),
+          savedPreference("accent", Object.keys(accents), "Teal"),
+        ) as keyof typeof accents,
+      );
+    }
+  }, [uid]);
   return (
     <main
       className="niro"
@@ -176,6 +207,11 @@ export default function Niro({ back }: { back: () => void }) {
         } as CSSProperties
       }
     >
+      {updated && (
+        <button onClick={() => location.reload()}>
+          Update available · Reload
+        </button>
+      )}
       <header className="niro-toolbar">
         <FlexBack onClick={back} />
         <h1>
@@ -205,7 +241,16 @@ export default function Niro({ back }: { back: () => void }) {
         </div>
         <label>
           Appearance
-          <select value={theme} onChange={(e) => setTheme(e.target.value)}>
+          <select
+            value={theme}
+            onChange={(e) => {
+              setTheme(e.target.value);
+              localStorage.setItem(
+                "niro-" + (uid ? uid + "-" : "") + "theme",
+                e.target.value,
+              );
+            }}
+          >
             {["System", "Light", "Dark"].map((t) => (
               <option key={t}>{t}</option>
             ))}
@@ -217,24 +262,81 @@ export default function Niro({ back }: { back: () => void }) {
             {(Object.keys(accents) as (keyof typeof accents)[]).map((name) => (
               <button
                 key={name}
+                aria-label={name}
+                title={name}
                 aria-pressed={accent === name}
-                onClick={() => setAccent(name)}
+                onClick={() => {
+                  setAccent(name);
+                  localStorage.setItem(
+                    "niro-" + (uid ? uid + "-" : "") + "accent",
+                    name,
+                  );
+                }}
               >
                 <i style={{ background: accents[name][0] }} />
-                {name}
               </button>
             ))}
           </div>
         </fieldset>
+        {user && (
+          <>
+            <Preferences garage={garage} />
+            <details>
+              <summary>Data and refresh</summary>
+              <p>
+                Scheduled every 15 minutes, 5 am to midnight in Ottawa. GitHub
+                start times may vary.
+              </p>
+              {reportInfo && (
+                <>
+                  <p>Vehicle report {ottawa(reportInfo.last_updated_at)}</p>
+                  <p>
+                    Last successful retrieval {ottawa(reportInfo.polled_at)}
+                  </p>
+                  <p>
+                    Last backend attempt{" "}
+                    {ottawa(reportInfo.last_attempt_at ?? reportInfo.polled_at)}
+                  </p>
+                </>
+              )}
+              <button
+                onClick={() => {
+                  dialog.current?.close();
+                  document.getElementById("tab-Overview")?.click();
+                  requestAnimationFrame(() =>
+                    document.getElementById("niro-refresh")?.click(),
+                  );
+                }}
+              >
+                Check saved snapshot
+              </button>
+            </details>
+            <NiroAlerts db={db} uid={user.uid} />
+            <h3>Account</h3>
+            <p>{user.email}</p>
+            <button
+              onClick={() => {
+                dialog.current?.close();
+                forgetOffline(user.uid);
+                void signOut(account);
+              }}
+            >
+              <LogOut /> Sign out
+            </button>
+          </>
+        )}
       </dialog>
       {loading ? (
         <p>Checking sign-in…</p>
       ) : user ? (
         <>
-          <Vehicle key={user.uid} email={user.email ?? ""} />
-          <button onClick={() => signOut(account)}>
-            <LogOut /> Sign out
-          </button>
+          <Vehicle
+            key={user.uid}
+            uid={user.uid}
+            email={user.email ?? ""}
+            garage={garage}
+            recordInfo={recordInfo}
+          />
         </>
       ) : (
         <button
@@ -252,11 +354,59 @@ export default function Niro({ back }: { back: () => void }) {
   );
 }
 
-function Vehicle({ email }: { email: string }) {
-  const [state, setState] = useState<DocumentData | null>(null);
+function Vehicle({
+  email,
+  garage,
+  uid,
+  recordInfo,
+}: {
+  email: string;
+  uid: string;
+  recordInfo: (data: DocumentData | null) => void;
+  garage: ReturnType<typeof useGarage>;
+}) {
+  const [state, setState] = useState<DocumentData | null>(() =>
+    navigator.onLine ? null : offlineReading(uid),
+  );
   const [error, setError] = useState("");
+  useEffect(() => {
+    recordInfo(state);
+    return () => recordInfo(null);
+  }, [state, recordInfo]);
+  const [feedback, report] = useState(""),
+    [busy, working] = useState(false),
+    [cached, cache] = useState(!navigator.onLine);
+  const nextCheck = useRef(0);
+  async function refresh() {
+    if (Date.now() < nextCheck.current) return;
+    nextCheck.current = Date.now() + 30000;
+    working(true);
+    report("");
+    try {
+      const snap = await getDocFromServer(doc(db, "ev/latest"));
+      setState(snap.data() ?? {});
+      report("Latest saved snapshot checked.");
+    } catch (e) {
+      if ((e as { code?: string }).code === "permission-denied") {
+        forgetOffline(uid);
+        setState(null);
+        setError("Access denied.");
+      } else report("Unable to refresh. Showing the last saved reading.");
+    } finally {
+      working(false);
+      setNow(Date.now());
+    }
+  }
   const pages = ["Overview", "Vehicle", "Trends", "Trips"] as const;
-  const [page, setPage] = useState<(typeof pages)[number]>("Overview");
+  const [page, setPage] = useState<(typeof pages)[number]>(
+    () =>
+      pages.find((p) => p === sessionStorage.getItem("niro-page-" + uid)) ??
+      "Overview",
+  );
+  useEffect(
+    () => sessionStorage.setItem("niro-page-" + uid, page),
+    [page, uid],
+  );
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
@@ -264,12 +414,21 @@ function Vehicle({ email }: { email: string }) {
       doc(db, "ev/latest"),
       { includeMetadataChanges: true },
       (snapshot) => {
-        if (snapshot.metadata.fromCache) return;
+        cache(snapshot.metadata.fromCache);
+        if (snapshot.metadata.fromCache) {
+          if (!navigator.onLine) setState((old) => old ?? offlineReading(uid));
+          return;
+        }
+        if (snapshot.exists()) rememberOffline(uid, snapshot.data());
+        else forgetOffline(uid);
         setError("");
         setState(snapshot.data() ?? {});
       },
       (err) => {
-        setState(null);
+        if (err.code === "permission-denied") {
+          forgetOffline(uid);
+          setState(null);
+        }
         setError(
           err.code === "permission-denied"
             ? "Access denied. This Google account isn’t on the vehicle access list."
@@ -282,8 +441,21 @@ function Vehicle({ email }: { email: string }) {
       clearInterval(timer);
     };
   }, []);
-  if (!state) return <p role="status">{error || "Checking vehicle access…"}</p>;
-  const charge = state.ev_battery_percentage;
+  if (!state)
+    return (
+      <p role="status">
+        {error ||
+          (navigator.onLine
+            ? "Checking vehicle access…"
+            : "Offline. Open this vehicle online once to save a reading.")}
+      </p>
+    );
+  const charge =
+    typeof state.ev_battery_percentage === "number" &&
+    state.ev_battery_percentage >= 0 &&
+    state.ev_battery_percentage <= 100
+      ? state.ev_battery_percentage
+      : null;
   const icons = [Plug, Zap, Battery, Lock, Wind, Gauge];
   return (
     <>
@@ -324,21 +496,36 @@ function Vehicle({ email }: { email: string }) {
       </div>
       <div role="tabpanel" id={"panel-" + page} aria-labelledby={"tab-" + page}>
         <div hidden={page !== "Overview"}>
-          <p>
-            Car reported {ottawa(state.last_updated_at)} · Checked{" "}
-            {ottawa(state.polled_at)}{" "}
-            <Help label="About update times">
-              Car reported is the vehicle timestamp. Checked is the most recent
-              successful cached sync.
-            </Help>
-          </p>
-          {state.drive_delta > 0 && (
-            <p>
-              <Route /> {quantity(state.drive_delta, " km")} between odometer
-              readings · {ottawa(state.drive_at)}
-            </p>
+          <div className="niro-line">
+            <span>
+              {cached
+                ? "Offline cache · "
+                : state.poll_mode === "force"
+                  ? "Wake request · "
+                  : "Kia cache · "}
+              {freshness(millis(state.last_updated_at), now)}{" "}
+              <Help label="Reading details">
+                Vehicle report {ottawa(state.last_updated_at)}. Last backend
+                check {ottawa(state.last_attempt_at ?? state.polled_at)}. Last
+                successful retrieval {ottawa(state.polled_at)}. Scheduled checks
+                read Kia’s cached status. Refresh reads Firestore without waking
+                the vehicle.
+              </Help>
+            </span>
+            <button
+              id="niro-refresh"
+              aria-label="Refresh saved snapshot"
+              disabled={busy || Date.now() < nextCheck.current}
+              onClick={refresh}
+            >
+              <RefreshCw />
+            </button>
+          </div>
+          {(error || feedback || busy) && (
+            <small role="status">
+              {error || feedback || "Checking saved snapshot…"}
+            </small>
           )}
-
           {Object.keys(state.retained ?? {}).length > 0 && (
             <p role="status">
               Last known readings{" "}
@@ -375,28 +562,42 @@ function Vehicle({ email }: { email: string }) {
                       <BatteryCharging /> Traction battery
                     </small>
                     <h2>{quantity(charge, "%")}</h2>
-                    <div className="niro-meter">
+                    <div
+                      className="niro-meter"
+                      role="meter"
+                      aria-label="Traction battery charge"
+                      aria-valuetext={quantity(charge, "%")}
+                      aria-valuenow={charge ?? undefined}
+                      style={
+                        { "--target": garage.target + "%" } as CSSProperties
+                      }
+                    >
                       <i
                         style={{
                           width: Math.max(0, Math.min(100, charge ?? 0)) + "%",
                         }}
                       />
                     </div>
-                    <p>
-                      80% daily target · AC limit{" "}
-                      {quantity(state.ev_target_range_charge_AC, "%")}
-                    </p>
                     <strong>
-                      <Route /> {quantity(state.ev_driving_range, " km")}{" "}
-                      estimated range
-                    </strong>
+                      <Route /> {garage.distance(state.ev_driving_range)}{" "}
+                      estimated range ·{" "}
+                      {flag(state.ev_battery_is_charging, "Charging", "Idle")}
+                    </strong>{" "}
+                    <p>
+                      {garage.target}% daily target · AC limit{" "}
+                      {quantity(state.ev_target_range_charge_AC, "%")}
+                      {state.ev_charge_limits_dc != null &&
+                        state.ev_charge_limits_dc !==
+                          state.ev_target_range_charge_AC && (
+                          <>
+                            {" "}
+                            · DC limit{" "}
+                            {quantity(state.ev_charge_limits_dc, "%")}
+                          </>
+                        )}
+                    </p>
                   </section>
                 ),
-              },
-              {
-                name: "Charging comparison",
-                wide: true,
-                content: <NiroCharging charge={charge ?? null} />,
               },
               ...[
                 [
@@ -417,42 +618,56 @@ function Vehicle({ email }: { email: string }) {
                 ],
                 ["Doors", flag(state.is_locked, "Locked", "Unlocked")],
                 ["Cabin climate", flag(state.air_control_is_on, "On", "Off")],
-                ["Odometer", quantity(state.odometer, " km")],
+                ["Odometer", garage.distance(state.odometer)],
               ].map(([label, value], index) => {
                 const Icon = icons[index];
                 return {
                   name: label,
                   content: (
-                    <article key={label}>
+                    <article key={label} data-warning={value === "Unlocked"}>
                       <small>
                         <Icon /> {label}
                       </small>
                       <strong>{value}</strong>
-                      {label.startsWith("12V") &&
-                        typeof state.car_battery_percentage === "number" &&
-                        state.car_battery_percentage < 50 && (
-                          <mark>Low auxiliary charge</mark>
-                        )}
                     </article>
                   ),
                 };
               }),
+              {
+                name: "Charging comparison",
+                wide: true,
+                content: (
+                  <NiroCharging
+                    accountId={uid}
+                    charge={charge ?? null}
+                    target={garage.target}
+                    home={garage.home}
+                    preferred={garage.station}
+                  />
+                ),
+              },
             ]}
           />
+          {state.drive_delta > 0 && (
+            <p>
+              Recent activity · {garage.distance(state.drive_delta)} between
+              odometer readings · {ottawa(state.drive_at)}
+            </p>
+          )}
         </div>
         {page === "Vehicle" && (
           <>
             <Details state={state} />
             {state.full_vin ? (
-              <Controls email={email} enabled />
+              <Controls email={email} enabled={!cached && navigator.onLine} />
             ) : (
               <section>
                 <h2>
                   <Car /> Remote controls
                 </h2>
                 <Help label="About remote controls">
-                  Kia supplies a partial VIN for this car. Use Kia Connect for
-                  doors, climate, and charging.
+                  Remote commands require a confirmed full VIN and a connection.
+                  Use Kia Connect for doors, climate, and charging.
                 </Help>
                 <a
                   href="https://kiaconnect.ca/"
@@ -465,8 +680,15 @@ function Vehicle({ email }: { email: string }) {
             )}
           </>
         )}
-        {page === "Trends" && <History now={now} />}
-        {page === "Trips" && <Trips trips={state.trips ?? []} />}
+        {page === "Trends" && (
+          <Records db={db} sessionSummary={lastCharge} miles={garage.miles} />
+        )}
+        {page === "Trips" && (
+          <>
+            <Records db={db} trips miles={garage.miles} />
+            <Trips trips={state.trips ?? []} />
+          </>
+        )}
       </div>
     </>
   );
@@ -474,6 +696,12 @@ function Vehicle({ email }: { email: string }) {
 
 function Details({ state }: { state: DocumentData }) {
   const sensors = [
+    ["ev_target_range_charge_AC", "AC charge limit", "%"],
+    ["car_battery_percentage", "12V auxiliary battery", "%"],
+    ["ev_battery_is_plugged_in", "Plugged in"],
+    ["ev_battery_is_charging", "Charging"],
+    ["is_locked", "Locked"],
+    ["air_control_is_on", "Cabin climate"],
     ["ev_charge_limits_dc", "DC charge limit", "%"],
     ["ev_estimated_current_charge_duration", "Charge remaining", " min"],
     ["ev_battery_precondition_enabled", "Battery preconditioning"],
@@ -492,25 +720,66 @@ function Details({ state }: { state: DocumentData }) {
           side.replace("_", " ") + " " + part,
         ]),
     ),
-  ].filter(([key]) => state[key] != null);
+  ];
   if (!sensors.length) return null;
   return (
     <section>
       <h2>
-        <ShieldCheck /> Vehicle details · {sensors.length} readings
+        <ShieldCheck /> Vehicle details ·{" "}
+        {sensors.filter(([k]) => state[k] != null).length} readings
       </h2>
-      {sensors.map(([key, label, unit]) => (
-        <div className="niro-line" key={key}>
-          <span>{label}</span>
-          <b>
-            {unit
-              ? quantity(state[key], unit)
-              : key.endsWith("_open")
-                ? flag(state[key], "Open", "Closed")
-                : flag(state[key], "On", "Off")}
-          </b>
-        </div>
-      ))}
+      {[
+        "Security",
+        "Charging and battery",
+        "Comfort",
+        "Maintenance and warnings",
+      ].map((group) => {
+        const rows = sensors.filter(
+          ([k]) =>
+            (k === "is_locked" || k.endsWith("_is_open")
+              ? "Security"
+              : k.includes("warning")
+                ? "Maintenance and warnings"
+                : k.includes("heater") ||
+                    k.includes("defrost") ||
+                    k === "air_control_is_on"
+                  ? "Comfort"
+                  : "Charging and battery") === group,
+        );
+        const danger = rows.some(([k]) =>
+          k === "is_locked"
+            ? state[k] === false
+            : (k.endsWith("_is_open") || k.includes("warning")) &&
+              state[k] === true,
+        );
+        const known = rows.every(([k]) => typeof state[k] === "boolean");
+        return (
+          <details key={group} open={danger || undefined}>
+            <summary>
+              {group}{" "}
+              {danger
+                ? "· Attention required"
+                : group === "Security" && known
+                  ? "· Locked and closed"
+                  : group === "Maintenance and warnings" && known
+                    ? "· No reported warnings"
+                    : ""}
+            </summary>
+            {rows.map(([key, label, unit]) => (
+              <div className="niro-line" key={key}>
+                <span>{label}</span>
+                <b>
+                  {unit
+                    ? quantity(state[key], unit)
+                    : key.endsWith("_open")
+                      ? flag(state[key], "Open", "Closed")
+                      : flag(state[key], "On", "Off")}
+                </b>
+              </div>
+            ))}
+          </details>
+        );
+      })}
     </section>
   );
 }
@@ -534,7 +803,10 @@ function Trips({ trips }: { trips: DocumentData[] }) {
         <Zap /> Trip energy
       </h2>
       {!trips.length ? (
-        <p>Waiting for Kia to report trip energy.</p>
+        <p>
+          Kia has not supplied daily energy totals. The odometer history above
+          shows distance between vehicle readings.
+        </p>
       ) : (
         <>
           <p>
@@ -567,7 +839,7 @@ function Trips({ trips }: { trips: DocumentData[] }) {
               </div>
             ))}
           <section>
-            <h2>Recent trips</h2>
+            <h2>Kia daily summaries</h2>
             {trips.map((t, i) => (
               <div className="niro-line" key={i}>
                 {t.start.slice(5, 16).replace("T", " ")}
@@ -581,142 +853,6 @@ function Trips({ trips }: { trips: DocumentData[] }) {
               </div>
             ))}
           </section>
-        </>
-      )}
-    </section>
-  );
-}
-
-const metrics = [
-  ["ev_battery_percentage", "Charge", "%"],
-  ["ev_driving_range", "Range", " km"],
-  ["car_battery_percentage", "12V", "%"],
-  ["odometer", "Odometer", " km"],
-];
-function History({ now }: { now: number }) {
-  const [days, setDays] = useState(7);
-  const [metric, setMetric] = useState(0);
-  const [rows, setRows] = useState<DocumentData[]>([]);
-  const [error, setError] = useState("");
-  const [field, label, unit] = metrics[metric];
-  useEffect(
-    () =>
-      onSnapshot(
-        query(
-          collection(db, "ev_history"),
-          orderBy("polled_at", "desc"),
-          limit(2000),
-        ),
-        (snap) => setRows(snap.docs.map((d) => d.data()).reverse()),
-        () => setError("History unavailable."),
-      ),
-    [],
-  );
-  const end = Math.max(now, rows[rows.length - 1]?.polled_at.toMillis() ?? 0);
-  const start = end - days * 86400000;
-  const session = lastCharge(rows);
-  const period = rows.filter((r) => r.polled_at.toMillis() >= start);
-  const samples = period.filter((r) => Number.isFinite(r[field]));
-  const values = samples.map((r) => r[field]);
-  const low = Math.min(...values),
-    high = Math.max(...values);
-  const pts = samples.map((r) => [
-    4 + (292 * (r.polled_at.toMillis() - start)) / (end - start),
-    high === low ? 45 : 82 - (74 * (r[field] - low)) / (high - low),
-  ]);
-  const distance = period.map((r) => r.odometer).filter(Number.isFinite);
-  const delta = values[values.length - 1] - values[0];
-  const date = (time: number) =>
-    new Date(time).toLocaleString("en-CA", {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  return (
-    <section>
-      <div className="niro-line">
-        <h2>
-          <ChartLine /> Trends
-        </h2>
-        <select
-          aria-label="History period"
-          value={days}
-          onChange={(e) => setDays(Number(e.target.value))}
-        >
-          <option value={1}>24 hours</option>
-          <option value={7}>7 days</option>
-          <option value={30}>30 days</option>
-        </select>
-      </div>
-      <div className="niro-tabs">
-        {metrics.map(([, title], i) => (
-          <button
-            key={title}
-            aria-pressed={metric === i}
-            onClick={() => setMetric(i)}
-          >
-            {title}
-          </button>
-        ))}
-      </div>
-      {session && (
-        <p>
-          <Plug /> {session}
-        </p>
-      )}
-      {error || samples.length < 2 ? (
-        <p>{error || "Your trend will appear after two readings."}</p>
-      ) : (
-        <>
-          <h3>
-            {quantity(values[values.length - 1], unit)} · {delta > 0 ? "+" : ""}
-            {quantity(delta, unit === "%" ? " pts" : unit)}
-          </h3>
-          <small>
-            {samples.length} readings · Low {quantity(low, unit)} · High{" "}
-            {quantity(high, unit)}
-          </small>
-          <figure>
-            <svg viewBox="0 0 300 90" role="img" aria-label={label + " trend"}>
-              <path
-                d="M4 8H296M4 45H296M4 82H296"
-                stroke="currentColor"
-                opacity=".18"
-              />
-              <polyline
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                points={pts.map((p) => p.join(",")).join(" ")}
-              />
-              {pts.map(([x, y], i) => (
-                <circle
-                  key={i}
-                  cx={x}
-                  cy={y}
-                  r={i === pts.length - 1 ? 3 : 1.5}
-                  fill="currentColor"
-                >
-                  <title>
-                    {date(samples[i].polled_at.toMillis())} ·{" "}
-                    {quantity(values[i], unit)}
-                  </title>
-                </circle>
-              ))}
-            </svg>
-            <figcaption className="niro-line">
-              {date(start)}
-              <span>{date(end)}</span>
-            </figcaption>
-          </figure>
-          {distance.length > 1 && (
-            <p>
-              <Route />{" "}
-              {quantity(distance[distance.length - 1] - distance[0], " km")}{" "}
-              driven between odometer readings
-            </p>
-          )}
         </>
       )}
     </section>

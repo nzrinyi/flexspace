@@ -35,6 +35,7 @@ jobs:
       - name: Verify cached polling and command handling
         run: python -m unittest discover -s tests -p 'test_niro.py'
       - name: Run vehicle operation
+        id: vehicle
         env:
           MODE: ${{ github.event_name == 'schedule' && 'cached' || inputs.mode }}
           TEMP: ${{ inputs.climate_temp || '21' }}
@@ -54,3 +55,11 @@ jobs:
           else
             python poll_niro.py --mode "$MODE" --climate-temp "$TEMP"
           fi
+      - name: Evaluate opted-in vehicle alerts
+        if: steps.vehicle.outputs.notify == 'true'
+        working-directory: weather-collector
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.EV_FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          npm ci --ignore-scripts --omit=dev --no-audit --no-fund
+          node notifyVehicle.js

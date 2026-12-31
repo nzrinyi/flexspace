@@ -203,6 +203,39 @@ service cloud.firestore {
         && request.auth.token.firebase.sign_in_provider == 'google.com'
         && request.auth.token.email in get(/databases/$(database)/documents/ev_config/access).data.emails;
     }
+    match /ev_devices/{uid} {
+      allow get,delete: if evOwner() && request.auth.uid == uid;
+      allow create,update: if evOwner() && request.auth.uid == uid && validEvDevice(request.resource.data);
+    }
+    function validEvDevice(d) {
+      return d.keys().hasOnly(['target','unlock','from','to','delay','staleHours','subscription'])
+        && (!('staleHours' in d) || d.staleHours in [0,6,12,24,48])
+        && d.target is bool && d.unlock is bool && d.delay in [15,30,60]
+        && d.from is int && d.from >= 0 && d.from < 24 && d.to is int && d.to >= 0 && d.to < 24
+        && d.subscription.keys().hasOnly(['endpoint','keys'])
+        && d.subscription.endpoint is string && d.subscription.endpoint.size() < 2048
+        && d.subscription.keys.keys().hasOnly(['auth','p256dh'])
+        && d.subscription.keys.auth is string && d.subscription.keys.auth.size() < 128
+        && d.subscription.keys.p256dh is string && d.subscription.keys.p256dh.size() < 256;
+    }
+    function validCharger(h) {
+      return h.keys().hasOnly(['name','method','unit','power','rate','fee','minimum','tax'])
+        && h.name is string && h.name.size() > 0 && h.name.size() <= 80
+        && h.method in ['AC','DC'] && h.unit in ['kWh','minute','hour','session']
+        && (h.power == null || (h.power is number && h.power > 0 && h.power <= 10000))
+        && (h.rate == null || (h.rate is number && h.rate >= 0 && h.rate <= 10000))
+        && h.fee is number && h.fee >= 0 && h.fee <= 10000
+        && h.minimum is number && h.minimum >= 0 && h.minimum <= 10000
+        && h.tax is number && h.tax >= 0 && h.tax <= 10000;
+    }
+    match /ev_config/preferences {
+      allow get: if evOwner();
+      allow create, update: if evOwner()
+        && request.resource.data.keys().hasOnly(['target','station','home'])
+        && request.resource.data.target is int && request.resource.data.target >= 1 && request.resource.data.target <= 100
+        && request.resource.data.station is string && request.resource.data.station.size() <= 80
+        && (!('home' in request.resource.data) || validCharger(request.resource.data.home));
+    }
     match /ev/latest { allow get: if evOwner(); }
     match /ev_history/{id} { allow read: if evOwner(); }
     match /ev_commands/{id} {

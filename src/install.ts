@@ -9,7 +9,7 @@ export function useInstall(app: "weather" | "outings" | "niro") {
     url.searchParams.delete("app");
     history.replaceState(history.state, "", url);
     const weather = app === "weather";
-    const name = app === "niro" ? "Niro EV" : weather ? "EWO" : "Little Outings";
+    const name = app === "niro" ? "Flex Space" : weather ? "EWO" : "Little Outings";
     const icon = app === "niro" ? "/niro" : weather ? "/ewo" : "/outings";
     document.title = app !== "outings" ? name : "Little Outings – Ottawa";
     const tags = [

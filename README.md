@@ -252,3 +252,19 @@ This is a deployment stub. Configure billing, secrets and a Datastore User runti
 ### Kia Canada verification
 
 If cached login requires verification, open Firestore → Data and GitHub Actions → Niro EV telemetry in separate tabs. Run verify_email or verify_sms manually on main. When ev_private/verification shows waiting, add a string field named code with Kia’s one-time code within four minutes. Keep leading zeros. Only enter it in Firebase Console. The job clears the code before validation, deletes the temporary document on exit and saves the recognized device ID in ev_private/device. If the job is forcibly cancelled, delete the verification document manually. Successful verification also runs a cached sync. Scheduled jobs never send codes.
+
+### Flex Space vehicle companion v2
+
+Open **Niro EV** from the hub or visit `/niro/`. The refresh arrow reads the saved Firestore snapshot. The existing scheduled job polls Kia's cache every 15 minutes during Ottawa waking hours. A stale vehicle report can persist through a successful backend check. The visible age uses Kia’s report time. On a previously authorized tab, offline reloads can show a limited snapshot for up to 24 hours. Signing out clears that tab’s snapshot.
+
+**Household settings.** Both allowlisted Google accounts share the target, preferred station and custom charger in `ev_config/preferences`. The four original public station tariffs remain available. Theme, colour, distance units, tab and layout preferences belong to the signed-in user on that browser. Existing appearance preferences seed the upgraded controls. A custom charger's power and price can be left blank until known.
+
+**Install and enable alerts.** In Android Chrome use Install app. In iOS Safari use Share → Add to Home Screen, then launch from that icon. In Settings → Vehicle notifications select the desired alerts, quiet hours and unlocked delay, save, and grant browser permission. Delivery uses the most recently configured device for each user. The existing EWO daily-notifications workflow initializes the shared Web Push keys. Run it once manually if the public key is missing. Vehicle push subscriptions use a separate service-worker scope.
+
+**Backend access.** The telemetry workflow uses the existing EV service account and Kia secrets. Its notification step needs Firestore access to the private VAPID key, delivery ledgers and device subscriptions, plus Firebase Authentication permission to read the recipient account (firebaseauth.users.get). No additional API key is required. The existing deployment workflow applies the matching household rules and builds Hosting. No document migration or index creation is required. Vehicle credentials and the VAPID private key stay on the backend.
+
+**Reading limits.** Plotted observations use the source timestamp and existing history retention. Cached poll timestamps alone do not establish when the vehicle changed. The odometer records distance between readings. Kia daily energy totals, when present, are separate from individual trips. A percentage alone does not diagnose 12V health. The available data does not reliably distinguish an interrupted charge from a normal stop. Remote commands retain the existing full-VIN check.
+
+**Rollback.** Revert the release commit and run the existing deployment workflow. History uses the existing collection and expiration policy. Previous versions can read the new snapshots and ignore additive metadata. Household settings and device subscriptions may be left in place. Reverting the telemetry workflow stops vehicle alert delivery.
+
+An optional overdue-report alert can be set to 6, 12, 24 or 48 hours. Delivery checks run with the polling workflow and depend on GitHub and the push gateway. They cannot detect a complete outage of that workflow.

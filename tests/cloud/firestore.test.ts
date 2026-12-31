@@ -179,3 +179,16 @@ test("vehicle data and command creation require a verified allowlisted Google ac
   await assertFails(updateDoc(doc(owner, "ev_commands/valid"), { status: "completed" }));
   await assertFails(setDoc(doc(owner, "ev_commands/spoof"), { ...command, requested_by: "other@example.test" }));
 });
+test("EV history, preferences and push devices enforce household access",async()=>{
+ const email="driver@example.com";
+ await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),"ev_config/access"),{emails:[email]}));
+ const member=env.authenticatedContext("driver",{email,email_verified:true,firebase:{sign_in_provider:"google.com"}}).firestore();
+ const prefs={target:80,station:"All stations"};
+ await setDoc(doc(member,"ev_config/preferences"),prefs);
+ await assertFails(setDoc(doc(member,"ev_config/preferences"),{...prefs,target:-1}));
+ await assertFails(getDoc(doc(context("other"),"ev_config/preferences")));
+ await assertFails(getDoc(doc(context("other"),"ev/latest")));
+ await assertFails(getDocs(collection(context("other"),"ev_history")));
+ await assertFails(getDoc(doc(member,"ev_devices/other")));
+ await assertFails(setDoc(doc(member,"ev/latest"),{ev_battery_percentage:100}));
+});
