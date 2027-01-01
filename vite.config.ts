@@ -18,6 +18,7 @@ export default defineConfig({
             !/^(FlowBudget|Scratchpad|CarMatch)-/.test(name),
         );
         const files = [
+          "/oura.webmanifest","/oura.svg","/oura-180.png","/oura-192.png","/oura-512.png",
           "/niro.webmanifest", "/niro.svg", "/niro-180.png", "/niro-192.png", "/niro-512.png",
           "/ewo.webmanifest",
           "/ewo.svg",

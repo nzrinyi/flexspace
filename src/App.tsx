@@ -1,12 +1,13 @@
 import {lazy,Suspense,useState} from "react";
 import "./styles.css";
 const CarMatch=lazy(()=>import("./CarMatch"));
+const Oura=lazy(()=>import("./oura/Oura"));
 const Niro=lazy(()=>import("./Niro"));
 const ForecastTracker = lazy(() => import("./weather/ForecastTracker"));
 const Outings = lazy(() => import("./Outings"));
 const FlowBudget = lazy(() => import("./budget/FlowBudget"));
-type WorkspaceApp="AppSelection"|"Niro"|"Weather"|"FlowBudget"|"Outings"|"CarMatch";
-const routes:Record<string,WorkspaceApp>={budget:"FlowBudget",weather:"Weather",outings:"Outings",niro:"Niro"};
+type WorkspaceApp="Oura"|"AppSelection"|"Niro"|"Weather"|"FlowBudget"|"Outings"|"CarMatch";
+const routes:Record<string,WorkspaceApp>={oura:"Oura",budget:"FlowBudget",weather:"Weather",outings:"Outings",niro:"Niro"};
 export default function App(){
  const route=location.pathname.split("/")[1]||new URLSearchParams(location.search).get("app")||"";
  const [active,select]=useState<WorkspaceApp>(routes[route]??"AppSelection");
@@ -16,7 +17,7 @@ export default function App(){
  history.replaceState(null,"",url);select(app);
  }
  const back=()=>open("AppSelection");
- return <Suspense fallback={<p>Opening app…</p>}>{active==="CarMatch"?<CarMatch back={back}/>:active==="Niro"?<Niro back={back}/>:active==="Weather"?<ForecastTracker back={back}/>:active==="Outings"?<Outings back={back}/>:active==="FlowBudget"?<FlowBudget onSwitchApp={back}/>:<AppSelectionPage onSelectApp={open}/>}</Suspense>
+ return <Suspense fallback={<p>Opening app…</p>}>{active==="Oura"?<Oura back={back}/>:active==="CarMatch"?<CarMatch back={back}/>:active==="Niro"?<Niro back={back}/>:active==="Weather"?<ForecastTracker back={back}/>:active==="Outings"?<Outings back={back}/>:active==="FlowBudget"?<FlowBudget onSwitchApp={back}/>:<AppSelectionPage onSelectApp={open}/>}</Suspense>
 }
 function AppSelectionPage({
   onSelectApp,
@@ -34,6 +35,7 @@ function AppSelectionPage({
           <span>Use the Flex Space button to return here.</span>
         </div>
         <div className="app-tiles">
+<button onClick={()=>onSelectApp("Oura")}><strong>Oura Journal</strong><span>Sleep, recovery and personal trends</span></button>
 <button onClick={()=>onSelectApp("Niro")}><strong>My Niro EV</strong><span>Charge, range and vehicle controls</span></button>
           <button type="button" onClick={() => onSelectApp("FlowBudget")}>
             <strong>FlowBudget</strong>

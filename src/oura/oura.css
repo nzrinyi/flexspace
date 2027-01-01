@@ -1,0 +1,230 @@
+body:has(.oura) {
+  background: #14191a;
+  color-scheme: dark;
+}
+.oura {
+  --muted: #a8b8ae;
+  --mint: #b8e4c4;
+  max-width: 1024px;
+  min-height: 100dvh;
+  margin: auto;
+  padding: 16px clamp(14px, 4vw, 40px) max(24px, env(safe-area-inset-bottom));
+  background: #14191a;
+  color: #f0f4ec;
+  font: 15px/1.5 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+.oura * {
+  box-sizing: border-box;
+}
+.oura header,
+.oj-title,
+.oj-controls,
+.oura nav,
+.oj-period,
+.oj-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.oura header {
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #37423e;
+}
+.oura header strong,
+.oura h2,
+.oura button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.oura h1 {
+  font-size: clamp(30px, 6vw, 46px);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.oj-title {
+  justify-content: space-between;
+  padding: 28px 0 18px;
+}
+.oura h2 {
+  font-size: 19px;
+  margin: 0 0 8px;
+}
+.oura p,
+.oura small,
+.oura article span {
+  color: var(--muted);
+}
+.oura p {
+  margin: 6px 0 12px;
+}
+.oura button,
+.oura select,
+#root .oura .flex-back {
+  background: #202a27;
+  color: #e3eee5;
+  border: 1px solid #405047;
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 8px 13px;
+  font: inherit;
+  cursor: pointer;
+}
+.oura button[aria-pressed="true"] {
+  background: var(--mint);
+  color: #19271e;
+  border-color: var(--mint);
+}
+.oura nav {
+  gap: 5px;
+}
+.oj-period {
+  gap: 2px;
+  margin: 10px 0;
+}
+.oj-period button {
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+}
+.oura .oj-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.oura article,
+.oura section {
+  background: #1d2523;
+  border: 1px solid #34413b;
+  border-radius: 16px;
+  padding: 16px;
+  min-width: 0;
+}
+.oura section {
+  margin-top: 14px;
+}
+.oura article strong {
+  display: block;
+  font-size: clamp(22px, 4vw, 32px);
+  margin: 4px 0;
+}
+.oura article strong small {
+  font-weight: 400;
+  font-size: 14px;
+}
+.oura .oj-welcome {
+  margin: 12vh auto;
+  max-width: 520px;
+  padding: 32px;
+}
+.oj-welcome > svg {
+  color: var(--mint);
+  margin-bottom: 18px;
+}
+.oura label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.oura select {
+  max-width: 100%;
+}
+.oura table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+.oura th,
+.oura td {
+  text-align: left;
+  padding: 8px 4px;
+  border-bottom: 1px solid #39443f;
+}
+.oura td small {
+  display: block;
+}
+.oj-stages,
+.oj-legend {
+  display: flex;
+}
+.oj-stages {
+  height: 30px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #444;
+}
+.oj-stages i {
+  flex: 1;
+}
+.oj-legend span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+  padding: 6px 0;
+}
+.oj-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.oura [data-stage="1"] {
+  background: #7468aa;
+}
+.oura [data-stage="2"] {
+  background: #8bafcf;
+}
+.oura [data-stage="3"] {
+  background: #bce0ba;
+}
+.oura [data-stage="4"] {
+  background: #efb486;
+}
+.oj-calendar {
+  overflow: auto;
+  padding: 8px 0;
+}
+.oj-calendar > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 14px;
+  gap: 3px;
+  width: max-content;
+}
+.oj-calendar span {
+  border-radius: 3px;
+}
+.oura .recharts-text,
+.oura .recharts-cartesian-axis-tick text {
+  fill: #b5c2ba;
+  font-size: 11px;
+}
+.oura :focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+@media (max-width: 650px) {
+  .oura .oj-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .oura nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .oura nav button {
+    justify-content: center;
+    font-size: 12px;
+    padding: 6px 2px;
+  }
+  .oura header strong {
+    font-size: 15px;
+  }
+  .oura section {
+    padding: 12px;
+  }
+}

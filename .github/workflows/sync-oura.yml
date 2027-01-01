@@ -1,0 +1,37 @@
+name: Sync Oura rings
+on:
+  schedule:
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Days to import, including today
+        default: '4'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: oura-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: vars.OURA_OWNER_UIDS != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - run: npm ci --prefix scripts --ignore-scripts
+      - run: node --test scripts/oura.test.mjs
+      - run: node scripts/sync-oura.mjs --days="$DAYS"
+        env:
+          DAYS: ${{ inputs.days || '4' }}
+          OURA_OWNER_UIDS: ${{ vars.OURA_OWNER_UIDS }}
+          OURA_CLIENT_ID: ${{ secrets.OURA_CLIENT_ID }}
+          OURA_CLIENT_SECRET: ${{ secrets.OURA_CLIENT_SECRET }}
+          OURA_INITIAL_REFRESH_TOKEN: ${{ secrets.OURA_INITIAL_REFRESH_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT }}

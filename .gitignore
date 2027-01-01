@@ -17,3 +17,4 @@ __pycache__/
 .venv/
 *-firebase-adminsdk-*.json
 service-account*.json
+!.env.example

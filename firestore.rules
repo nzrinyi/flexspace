@@ -251,6 +251,15 @@ service cloud.firestore {
         && request.resource.data.created_at == request.time
         && request.resource.data.requested_by == request.auth.token.email;
     }
+    // Admin ingestion configures each ALLOWED_UID via OURA_OWNER_UIDS.
+    match /oura_users/{owner}/{kind}/{id} {
+      allow get, list: if kind in ['oura_daily', 'oura_workouts', 'oura_meta']
+        && request.auth != null && request.auth.uid == owner
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    match /oura_users/{owner}/oura_secrets/{id} { allow read, write: if false; }
+    match /oura_secrets/{id} { allow read, write: if false; }
     // END FLOWBUDGET CLOUD
 
   }

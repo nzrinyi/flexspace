@@ -181,3 +181,5 @@ export class Timestamp {
  toMillis(){return this.ms}
  toDate(){return new Date(this.ms)}
 }
+
+export const getDocsFromServer = getDocs;

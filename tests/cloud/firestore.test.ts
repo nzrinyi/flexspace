@@ -192,3 +192,17 @@ test("EV history, preferences and push devices enforce household access",async()
  await assertFails(getDoc(doc(member,"ev_devices/other")));
  await assertFails(setDoc(doc(member,"ev/latest"),{ev_battery_percentage:100}));
 });
+
+test("Oura rows and sync state belong exclusively to the verified Google UID",async()=>{
+ const google=(uid:string)=>env.authenticatedContext(uid,{email_verified:true,firebase:{sign_in_provider:"google.com"}}).firestore();
+ for(const kind of ["oura_daily","oura_workouts","oura_meta"]){
+ const path="oura_users/first/"+kind;
+ await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),path,"sample"),{day:"2025-01-01"}));
+ assert.equal((await getDocs(collection(google("first"),path))).size,1);
+ await assertFails(getDocs(collection(google("second"),path)));
+ await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),path,"sample")));
+ await assertFails(setDoc(doc(google("first"),path,"sample"),{day:"changed"}));
+ }
+ await assertFails(getDoc(doc(google("first"),"oura_users/first/oura_secrets/oauth")));
+ await assertFails(setDoc(doc(google("first"),"oura_users/first/oura_secrets/oauth"),{refresh_token:"invalid"}));
+});
