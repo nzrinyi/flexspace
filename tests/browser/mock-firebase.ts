@@ -87,6 +87,7 @@ export function useAuthState() {
 }
 function collectionSnapshot(path: string) {
   return {
+    metadata: { fromCache: false },
     docs: [...records.keys()]
       .filter(
         (k) =>

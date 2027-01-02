@@ -12,7 +12,7 @@ export default defineConfig({
           importer?.includes("/src/") &&
           (source === "./firebase" ||
             source === "../firebase" ||
-            source === "../publicDb")
+            (source === "../publicDb" || source === "./publicDb"))
         )
           return mock;
       },

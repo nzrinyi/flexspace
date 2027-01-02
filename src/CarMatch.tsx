@@ -608,7 +608,7 @@ function AuthenticatedSession({
       } catch {
         /* The session remains recoverable through its URL. */
       }
-      window.history.replaceState({}, "", `/?session=${activeSessionId}`);
+      window.history.replaceState({}, "", `/carmatch/?session=${encodeURIComponent(activeSessionId)}`);
       setSessionStatus("connected");
     }
     void bootstrapSession().catch((error: unknown) =>

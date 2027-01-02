@@ -3,7 +3,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://**/*", (route) => route.abort());
   await page.goto("/");
   await page.getByText("App archive", {exact:true}).click();
-  await page.getByRole("button", {name:/CarMatch/}).click();
+  await page.getByRole("link", {name:/CarMatch/}).click();
   await expect(
     page.getByRole("heading", { name: "Find a car you both feel good about." }),
   ).toBeVisible();
@@ -146,7 +146,7 @@ test("honour-system profile switch and visible app switching remain available", 
     page.getByRole("button", { name: "Nick", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Flex Space", exact: true }).click();
-  await page.getByRole("button", { name: "FlowBudget", exact: false }).click();
+  await page.getByRole("link", { name: "FlowBudget", exact: false }).click();
   await expect(
     page.getByRole("heading", {
       name: "Your monthly budget.",
@@ -329,7 +329,7 @@ test("CarMatch and FlowBudget return controls stay at the top left on small phon
       page.getByText("Choose an app", { exact: true }),
     ).toBeVisible();
     if (heading === ".app-header")
-      await page.getByRole("button", { name: /FlowBudget/ }).click();
+      await page.getByRole("link", { name: /FlowBudget/ }).click();
   }
 });
 
@@ -374,7 +374,7 @@ test("comparison columns align and hidden cars stay separate by year", async ({
   await year.selectOption("2027");
   await page.reload();
   await page.getByText("App archive", {exact:true}).click();
-  await page.getByRole("button", {name:/CarMatch/}).click();
+  await page.getByRole("link", {name:/CarMatch/}).click();
   await expect(year).toHaveValue("2027");
   await expect(hide).toHaveCount(0);
   await navigate(page, "Settings");
