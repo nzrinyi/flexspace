@@ -373,8 +373,7 @@ test("comparison columns align and hidden cars stay separate by year", async ({
   ).toBeVisible();
   await year.selectOption("2027");
   await page.reload();
-  await page.getByText("App archive", {exact:true}).click();
-  await page.getByRole("link", {name:/CarMatch/}).click();
+  await expect(page).toHaveURL(/\/carmatch\//);
   await expect(year).toHaveValue("2027");
   await expect(hide).toHaveCount(0);
   await navigate(page, "Settings");

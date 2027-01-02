@@ -115,6 +115,7 @@ export function useCollection(ref: any) {
 export const query = (ref: any, ..._args: any[]) => ref;
 export const orderBy = (..._args: any[]) => null;
 export function onSnapshot(ref: any, nextOrOptions: any, callback?: any) {
+  window.dispatchEvent(new CustomEvent("fixture:listen",{detail:ref.path}));
   const next = typeof nextOrOptions === "function" ? nextOrOptions : callback;
   const update = () =>
     next(
@@ -164,6 +165,7 @@ export async function runTransaction(_db: any, fn: any) {
 }
 
 export async function getDocs(ref: any) {
+  window.dispatchEvent(new CustomEvent("fixture:query",{detail:ref.path}));
   return collectionSnapshot(ref.path);
 }
 

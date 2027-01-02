@@ -177,7 +177,7 @@ export default function Niro({ back }: { back: () => void }) {
     return () =>
       navigator.serviceWorker.removeEventListener("controllerchange", changed);
   }, []);
-  const [refreshSlot,setRefreshSlot]=useState<HTMLDivElement|null>(null);
+  const [refreshSlot, setRefreshSlot] = useState<HTMLDivElement | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const uid = user?.uid;
   const [reportInfo, recordInfo] = useState<DocumentData | null>(null);
@@ -353,11 +353,12 @@ function Vehicle({
   email,
   garage,
   uid,
-  recordInfo, refreshSlot,
+  recordInfo,
+  refreshSlot,
 }: {
   email: string;
   uid: string;
-  refreshSlot: HTMLDivElement|null;
+  refreshSlot: HTMLDivElement | null;
   recordInfo: (data: DocumentData | null) => void;
   garage: ReturnType<typeof useGarage>;
 }) {
@@ -536,12 +537,23 @@ function Vehicle({
             </button>
           </div>
           {error && <small role="status">{error}</small>}
-          {refreshSlot && createPortal(<>
-            <button className="niro-refresh-action" disabled={busy || Date.now()<nextCheck.current} onClick={refresh}>
-              <RefreshCw size={18} aria-hidden="true"/>Check saved snapshot
-            </button>
-            <small role="status">{busy?"Checking saved snapshot…":feedback}</small>
-          </>,refreshSlot)}
+          {refreshSlot &&
+            createPortal(
+              <>
+                <button
+                  className="niro-refresh-action"
+                  disabled={busy || Date.now() < nextCheck.current}
+                  onClick={refresh}
+                >
+                  <RefreshCw size={18} aria-hidden="true" />
+                  Check saved snapshot
+                </button>
+                <small role="status">
+                  {busy ? "Checking saved snapshot…" : feedback}
+                </small>
+              </>,
+              refreshSlot,
+            )}
           {state.last_error && <p role="alert">{state.last_error}</p>}
           <TileLayout
             edit={editing}
@@ -674,15 +686,15 @@ function Vehicle({
             )}
           </>
         )}
-        {page === "Trends" && (
-          <Records db={db} sessionSummary={lastCharge} miles={garage.miles} />
+        {(page === "Trends" || page === "Trips") && (
+          <Records
+            db={db}
+            trips={page === "Trips"}
+            sessionSummary={page === "Trends" ? lastCharge : undefined}
+            miles={garage.miles}
+          />
         )}
-        {page === "Trips" && (
-          <>
-            <Records db={db} trips miles={garage.miles} />
-            <Trips trips={state.trips ?? []} />
-          </>
-        )}
+        {page === "Trips" && <Trips trips={state.trips ?? []} />}
       </div>
     </>
   );

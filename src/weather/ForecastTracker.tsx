@@ -101,20 +101,38 @@ export default function ForecastTracker({ back }: { back: () => void }) {
       stopLatest();
     };
   }, []);
+  const historyRequest = useRef<{
+    key: string;
+    request: Promise<[Snapshot[], Actual[]]>;
+  }>();
   const needsHistory = tab !== 0;
   useEffect(() => {
     if (!needsHistory) return;
     let current = true;
-    Promise.all([
-      getDocs(query(snapshots, orderBy("capturedAt"))),
-      getDocs(query(collection(db, "weather_actuals"), orderBy("date"))),
-    ])
+    const key = JSON.stringify([latest?.snapshotId, sync?.lastAttempt]);
+    if (!historyRequest.current || historyRequest.current.key !== key) {
+      const request = Promise.all([
+        getDocs(query(snapshots, orderBy("capturedAt"))),
+        getDocs(query(collection(db, "weather_actuals"), orderBy("date"))),
+      ]).then(([s, a]): [Snapshot[], Actual[]] => [
+        s.docs.map((x) => x.data() as Snapshot),
+        a.docs.map((x) => x.data() as Actual),
+      ]);
+      historyRequest.current = { key, request };
+    }
+    const pending = historyRequest.current;
+    pending.request
       .then(([s, a]) => {
-        if (!current) return;
-        store(s.docs.map((x) => x.data() as Snapshot));
-        observed(a.docs.map((x) => x.data() as Actual));
+        if (current) {
+          store(s);
+          observed(a);
+        }
       })
-      .catch(() => fail("Unable to load forecast history."));
+      .catch(() => {
+        if (historyRequest.current === pending)
+          historyRequest.current = undefined;
+        if (current) fail("Unable to load forecast history.");
+      });
     return () => {
       current = false;
     };
@@ -150,7 +168,8 @@ export default function ForecastTracker({ back }: { back: () => void }) {
       for (let i = 0; i < 60; i++) {
         await new Promise((r) => setTimeout(r, 8000));
         const result = (await getDocFromServer(syncDoc)).data() as
-          Sync | undefined;
+          | Sync
+          | undefined;
         if (result?.lastAttempt && result.lastAttempt !== sync?.lastAttempt) {
           say(
             result.lastSyncedAt === result.lastAttempt

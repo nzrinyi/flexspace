@@ -1,6 +1,6 @@
 import { FlexBack } from "./FlexBack";
 import { Settings, RefreshCw } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   collection,
   getDocsFromServer,
@@ -270,18 +270,26 @@ export default function Outings({ back }: { back: () => void }) {
     const id = setInterval(() => tick(Date.now()), 30000);
     return () => clearInterval(id);
   }, []);
-  async function fetchData() {
-    const [a, b] = await Promise.all([
-      getDocsFromServer(
-        query(collection(db, "events"), where("date", ">=", today)),
+  const first = shift(today, 7 * offset);
+  const start = shift(first, -((day(first).getUTCDay() + 6) % 7));
+  const windowStart = start > today ? start : today;
+  const sunday = shift(start, 6);
+  const windowEnd = sunday < tomorrow ? tomorrow : sunday;
+  const weekQuery = useMemo(
+    () =>
+      query(
+        collection(db, "events"),
+        where("date", ">=", windowStart),
+        where("date", "<=", windowEnd),
       ),
+    [windowStart, windowEnd],
+  );
+  async function fetchData() {
+    await Promise.all([
+      getDocsFromServer(weekQuery),
       getDocsFromServer(collection(db, "sync_status")),
     ]);
-    const results = a.docs.map((x) => ({ ...x.data(), id: x.id }) as Session);
-    set(results);
-    const h = Object.fromEntries(b.docs.map((x) => [x.id, x.data() as Health]));
-    status(h);
-    return { results, h };
+    // The active snapshot listeners apply the refreshed data for the visible week.
   }
   useEffect(() => {
     function failed() {
@@ -289,7 +297,7 @@ export default function Outings({ back }: { back: () => void }) {
       showSaved(true);
     }
     const stopEvents = onSnapshot(
-      query(collection(db, "events"), where("date", ">=", today)),
+      weekQuery,
       { includeMetadataChanges: true },
       (snap) => {
         set(snap.docs.map((x) => ({ ...x.data(), id: x.id }) as Session));
@@ -298,19 +306,19 @@ export default function Outings({ back }: { back: () => void }) {
       },
       failed,
     );
+    return stopEvents;
+  }, [weekQuery]);
+  useEffect(() => {
     const stopStatus = onSnapshot(
       collection(db, "sync_status"),
       (snap) =>
         status(
           Object.fromEntries(snap.docs.map((x) => [x.id, x.data() as Health])),
         ),
-      failed,
+      () => showSaved(true),
     );
-    return () => {
-      stopEvents();
-      stopStatus();
-    };
-  }, [today]);
+    return stopStatus;
+  }, []);
   async function refresh(inputs?: { facility: string; schedule: string }) {
     say("");
     try {
@@ -342,19 +350,18 @@ export default function Outings({ back }: { back: () => void }) {
       }
       for (let i = 0; i < 60; i++) {
         await new Promise((r) => setTimeout(r, 10000));
-        const { results, h } = await fetchData();
+        const snapshot = await getDocsFromServer(collection(db, "sync_status"));
+        const h = Object.fromEntries(
+          snapshot.docs.map((d) => [d.id, d.data() as Health]),
+        );
         if (
-          facilities.every(
-            ({ facilityId: id }) =>
+          (inputs
+            ? [inputs.facility]
+            : facilities.map((f) => f.facilityId)
+          ).every(
+            (id) =>
               h[id]?.lastAttempt &&
-              h[id].lastAttempt !== health[id]?.lastAttempt &&
-              (h[id].eventCount === 0 ||
-                h[id].status === "error" ||
-                results.some(
-                  (e) =>
-                    e.facilityId === id &&
-                    e.lastScrapedAt === h[id].lastSuccess,
-                )),
+              h[id].lastAttempt !== health[id]?.lastAttempt,
           )
         ) {
           say(
@@ -383,8 +390,6 @@ export default function Outings({ back }: { back: () => void }) {
           (cat === "Swimming" && e.category === "swim")),
     )
     .sort((a, b) => Date.parse(a.startIso) - Date.parse(b.startIso));
-  const first = shift(today, 7 * offset);
-  const start = shift(first, -((day(first).getUTCDay() + 6) % 7));
   const categories = ["All", "Swimming", "Gymnastics", "Library", "Skating"];
   const groups: [string, Session[]][] = [
     [

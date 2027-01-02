@@ -78,3 +78,8 @@ export function clock(t?: string) {
   const match = t?.match(/T(\d\d):(\d\d)/);
   return match ? +match[1] + +match[2] / 60 : null;
 }
+
+export const fmt = (n: number | null, digits = 1) =>
+  n == null
+    ? "—"
+    : n.toLocaleString(undefined, { maximumFractionDigits: digits });
